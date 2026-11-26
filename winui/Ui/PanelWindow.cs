@@ -137,8 +137,10 @@ namespace MyDesktopMenu.Ui
             {
                 if (e.WindowActivationState == WindowActivationState.Deactivated && _shown && !_hiding)
                 {
-                    if (MenuBlocking()) return;
                     if (_suppressDeactivateHide) { _suppressDeactivateHide = false; return; }
+                    // An outside click that deactivates us must dismiss menus too,
+                    // otherwise the flyout and panel stay pinned on top.
+                    CloseOpenPopups();
                     HidePanel();
                 }
             };
@@ -665,6 +667,17 @@ namespace MyDesktopMenu.Ui
         {
             if (_shown) HidePanel();
             else ShowPanel();
+        }
+
+        private void CloseOpenPopups()
+        {
+            try
+            {
+                if (_root.XamlRoot == null) return;
+                foreach (var p in Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(_root.XamlRoot))
+                    p.IsOpen = false;
+            }
+            catch { }
         }
 
         private void InstallMouseHook()

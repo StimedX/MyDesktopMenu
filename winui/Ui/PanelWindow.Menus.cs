@@ -23,6 +23,7 @@ namespace MyDesktopMenu.Ui
         private bool _dropAfter;
         private Point _pressPoint;
         private int _viewSize = 1; // 0 small 1 medium 2 large
+        private object _newCtx;
         private string _sortKey = "manual";
         private bool _sortAsc = true;
 
@@ -100,19 +101,32 @@ namespace MyDesktopMenu.Ui
             var neu = new MenuFlyoutSubItem { Text = "新建" };
             neu.Icon = new FontIcon { Glyph = "", FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Segoe MDL2 Assets") };
             object newCtx = null; uint newFirst = 1;
+            if (_newCtx != null) { System.Runtime.InteropServices.Marshal.ReleaseComObject(_newCtx); _newCtx = null; }
             var shellNew = ShellMenu.QueryNewMenu(_hwnd, out newCtx, out newFirst);
+            _newCtx = newCtx;
             var added = new System.Collections.Generic.HashSet<string>();
             if (shellNew.Count > 0)
             {
+                // Shell "New" verbs E_FAIL outside Explorer's own view, so create via
+                // the same ShellNew payloads while keeping the shell's list/icons.
+                var typeMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var t in FileOps.NewMenuTypes()) typeMap[t.Value] = t.Key;
                 foreach (var kv in shellNew)
                 {
                     if (!added.Add(kv.Text)) continue;
                     uint id = kv.Id;
-                    var mi = Item(kv.Text, null, delegate { ShellMenu.InvokeNew(newCtx, id, newFirst, _hwnd); RefreshItems(); });
+                    string text = kv.Text;
+                    var mi = Item(text, null, delegate
+                    {
+                        if (text == "文件夹") FileOps.CreateNew(DesktopDir, ".folder");
+                        else if (text == "快捷方式") FileOps.CreateShortcut(DesktopDir);
+                        else if (typeMap.ContainsKey(text)) FileOps.CreateNew(DesktopDir, typeMap[text]);
+                        else ShellMenu.InvokeNew(newCtx, id, newFirst, _hwnd);
+                        RefreshItems();
+                    });
                     if (kv.Icon != null) mi.Icon = new ImageIcon { Source = FromPng(kv.Icon), Width = 16, Height = 16 };
                     neu.Items.Add(mi);
                 }
-                f.Closed += delegate { if (newCtx != null) System.Runtime.InteropServices.Marshal.ReleaseComObject(newCtx); };
             }
             else
             {
