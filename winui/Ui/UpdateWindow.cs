@@ -13,7 +13,6 @@ namespace MyDesktopMenu.Ui
 {
     public class UpdateWindow : Window
     {
-        private readonly AppSettings _settings;
         private readonly Version _current;
         private readonly Action _installAndRestart;
         private Border _root;
@@ -31,7 +30,6 @@ namespace MyDesktopMenu.Ui
 
         public UpdateWindow(AppSettings settings, Version current, Action installAndRestart)
         {
-            _settings = settings;
             _current = current;
             _installAndRestart = installAndRestart;
             _dq = DispatcherQueue.GetForCurrentThread();
@@ -95,21 +93,12 @@ namespace MyDesktopMenu.Ui
             _progress.Visibility = Visibility.Collapsed;
             _progress.Value = 0;
             _notes.Text = "";
-            if (string.IsNullOrEmpty(_settings.UpdateUrl))
-            {
-                _status.Text = "正在从 GitHub 仓库检查更新…";
-            }
-            else
-            {
-                _status.Text = "正在检查更新…";
-            }
+            _status.Text = "正在从 GitHub 仓库检查更新…";
             ThreadPool.QueueUserWorkItem(delegate
             {
                 try
                 {
-                    UpdateInfo info = string.IsNullOrEmpty(_settings.UpdateUrl)
-                        ? UpdateService.FetchGitHub()
-                        : UpdateService.Fetch(_settings.UpdateUrl);
+                    UpdateInfo info = UpdateService.FetchGitHub();
                     _dq.TryEnqueue(delegate { OnFetched(info); });
                 }
                 catch (Exception ex)

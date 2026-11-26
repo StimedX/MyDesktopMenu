@@ -22,7 +22,8 @@ namespace DesktopOrganizer
         [DataMember] public bool AutoStart = false;
         [DataMember] public int Material = 3;
         [DataMember] public bool Preview = true;
-        [DataMember] public string UpdateUrl = "";
+        [DataMember] public int SettingsX = int.MinValue;
+        [DataMember] public int SettingsY = int.MinValue;
         [DataMember] public System.Collections.Generic.List<string> ManualOrder = new System.Collections.Generic.List<string>();
 
         public const double DefaultWidth = 640;
@@ -42,7 +43,8 @@ namespace DesktopOrganizer
             AutoStart = false;
             Material = 3;
             Preview = true;
-            UpdateUrl = "";
+            SettingsX = int.MinValue;
+            SettingsY = int.MinValue;
         }
 
         private static string SettingsPath

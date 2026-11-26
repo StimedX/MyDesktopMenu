@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace DesktopOrganizer
 {
@@ -76,31 +75,90 @@ namespace DesktopOrganizer
 
         private static byte[] Load(string path, bool preview, int size)
         {
-            string target = ResolveShortcut(path);
-            string image = target != null ? target : path;
-            // GetImage hands back icon results as alpha-less DDBs (black background) for
-            // folders and .ico even with THUMBNAILONLY; only real thumbnails are safe there.
-            string ext = Path.GetExtension(image);
-            bool thumbable = preview && !Directory.Exists(image)
-                && !ext.Equals(".ico", StringComparison.OrdinalIgnoreCase)
-                && !ext.Equals(".lnk", StringComparison.OrdinalIgnoreCase);
-            if (thumbable)
+            bool isLink = path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase);
+            // Real thumbnails only (folder content previews, images); types without a
+            // thumbnail provider fail here and keep the crisp shell icon below.
+            if (preview)
             {
-                byte[] png = ShellImage(image, size, 0x08 | 0x01);
-                if (png != null) return png;
+                byte[] thumb = ShellImage(path, size, 0x08u | 0x01u);
+                if (thumb != null) return Finish(thumb, size, isLink);
             }
-            if (ext.Equals(".ico", StringComparison.OrdinalIgnoreCase)
-                || ext.Equals(".exe", StringComparison.OrdinalIgnoreCase)
-                || ext.Equals(".dll", StringComparison.OrdinalIgnoreCase)
-                || ext.Equals(".scr", StringComparison.OrdinalIgnoreCase))
-            {
-                byte[] png = ExtractLarge(image, 0);
-                if (png != null) return png;
-            }
-            byte[] icon = FileIcon(image);
-            if (icon == null && !ReferenceEquals(image, path)) icon = FileIcon(path);
+            byte[] icon = FileIcon(path);
             if (icon == null) icon = GenericIcon();
             return icon;
+        }
+
+        // Shell thumbnails keep their aspect ratio and .lnk images carry no overlay;
+        // Explorer composes both onto a square tile, so do the same here.
+        private static byte[] Finish(byte[] png, int size, bool isLink)
+        {
+            try
+            {
+                using (var src = new System.Drawing.Bitmap(new MemoryStream(png)))
+                using (var canvas = new System.Drawing.Bitmap(size, size))
+                {
+                    using (var g = System.Drawing.Graphics.FromImage(canvas))
+                    {
+                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                        g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                        float scale = Math.Min((float)size / src.Width, (float)size / src.Height);
+                        int w = (int)Math.Round(src.Width * scale);
+                        int h = (int)Math.Round(src.Height * scale);
+                        g.DrawImage(src, (size - w) / 2, (size - h) / 2, w, h);
+                        if (isLink)
+                        {
+                            System.Drawing.Bitmap ov = OverlayBadge();
+                            if (ov != null) g.DrawImage(ov, 0, 0, size, size);
+                        }
+                    }
+                    return ToPng(canvas);
+                }
+            }
+            catch { return png; }
+        }
+
+        private static System.Drawing.Bitmap _overlay;
+
+        private static System.Drawing.Bitmap OverlayBadge()
+        {
+            lock (Gate)
+            {
+                if (_overlay != null) return _overlay;
+                string file = "shell32.dll";
+                int index = 29;
+                try
+                {
+                    using (var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Shell Icons"))
+                    {
+                        string v = key == null ? null : key.GetValue("29") as string;
+                        if (!string.IsNullOrEmpty(v))
+                        {
+                            v = Environment.ExpandEnvironmentVariables(v);
+                            int comma = v.LastIndexOf(',');
+                            int ix;
+                            if (comma > 0 && int.TryParse(v.Substring(comma + 1), out ix))
+                            {
+                                file = v.Substring(0, comma);
+                                index = ix;
+                            }
+                        }
+                    }
+                }
+                catch { }
+                var large = new IntPtr[1];
+                var small = new IntPtr[1];
+                Native.ExtractIconEx(file, index, large, small, 1);
+                if (small[0] != IntPtr.Zero) Native.DestroyIcon(small[0]);
+                if (large[0] == IntPtr.Zero) return null;
+                try
+                {
+                    using (var ic = System.Drawing.Icon.FromHandle(large[0]))
+                        _overlay = ic.ToBitmap();
+                }
+                catch { _overlay = null; }
+                finally { Native.DestroyIcon(large[0]); }
+                return _overlay;
+            }
         }
 
         private static byte[] GenericIcon()
@@ -125,24 +183,6 @@ namespace DesktopOrganizer
             return png;
         }
 
-        private static string ResolveShortcut(string path)
-        {
-            if (!path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) return null;
-            IShellLinkW link = null;
-            try
-            {
-                link = (IShellLinkW)new ShellLink();
-                ((IPersistFile)link).Load(path, 0);
-                var sb = new StringBuilder(260);
-                link.GetPath(sb, sb.Capacity, IntPtr.Zero, 0);
-                string target = sb.ToString();
-                if (target.Length > 0 && (File.Exists(target) || Directory.Exists(target))) return target;
-                return null;
-            }
-            catch { return null; }
-            finally { if (link != null) Marshal.ReleaseComObject(link); }
-        }
-
         private static byte[] ShellImage(string path, int size, uint flags)
         {
             IShellItem item = null;
@@ -156,7 +196,7 @@ namespace DesktopOrganizer
                 IntPtr hbmp;
                 hr = factory.GetImage(sz, flags, out hbmp);
                 if (hr != 0 || hbmp == IntPtr.Zero) return null;
-                try { return PngFromHBitmap(hbmp); }
+                try { return PngFromHBitmapAlpha(hbmp); }
                 finally { Native.DeleteObject(hbmp); }
             }
             catch { return null; }
@@ -222,6 +262,28 @@ namespace DesktopOrganizer
                 int got = Native.GetDIBits(sdc, hbmp, 0, (uint)h, bits, ref bmi, Native.DIB_RGB_COLORS);
                 Native.ReleaseDC(IntPtr.Zero, sdc);
                 if (got == 0) return null;
+                bool any = false, premul = false;
+                for (int i = 0; i < bits.Length; i += 4)
+                {
+                    byte a = bits[i + 3];
+                    if (a == 0) continue;
+                    any = true;
+                    if (a < 255 && (bits[i] > a || bits[i + 1] > a || bits[i + 2] > a)) premul = true;
+                }
+                // Alpha-less DDB (shell icon fallback on some builds): unusable here,
+                // callers fall back to HICON extraction which keeps alpha.
+                if (!any) return null;
+                if (premul)
+                    for (int i = 0; i < bits.Length; i += 4)
+                    {
+                        byte a = bits[i + 3];
+                        if (a > 0 && a < 255)
+                        {
+                            bits[i] = (byte)Math.Min(255, bits[i] * 255 / a);
+                            bits[i + 1] = (byte)Math.Min(255, bits[i + 1] * 255 / a);
+                            bits[i + 2] = (byte)Math.Min(255, bits[i + 2] * 255 / a);
+                        }
+                    }
                 var pin = GCHandle.Alloc(bits, GCHandleType.Pinned);
                 try
                 {
@@ -229,16 +291,6 @@ namespace DesktopOrganizer
                         return ToPng(bmp);
                 }
                 finally { pin.Free(); }
-            }
-            catch { return null; }
-        }
-
-        private static byte[] PngFromHBitmap(IntPtr hbmp)
-        {
-            try
-            {
-                using (var bmp = System.Drawing.Image.FromHbitmap(hbmp))
-                    return ToPng(bmp);
             }
             catch { return null; }
         }
@@ -294,41 +346,5 @@ namespace DesktopOrganizer
             [PreserveSig] int GetImage(SIZE size, uint flags, out IntPtr phbm);
         }
 
-        [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
-        private class ShellLink { }
-
-        [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface IShellLinkW
-        {
-            [PreserveSig] int GetPath([MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszFile, int cch, IntPtr pfd, uint fFlags);
-            [PreserveSig] int GetIDList(out IntPtr ppidl);
-            [PreserveSig] int SetIDList(IntPtr pidl);
-            [PreserveSig] int GetDescription([MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszName, int cch);
-            [PreserveSig] int SetDescription([MarshalAs(UnmanagedType.LPWStr)] string pszName);
-            [PreserveSig] int GetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszDir, int cch);
-            [PreserveSig] int SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string pszDir);
-            [PreserveSig] int GetArguments([MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszArgs, int cch);
-            [PreserveSig] int SetArguments([MarshalAs(UnmanagedType.LPWStr)] string pszArgs);
-            [PreserveSig] int GetHotkey(out ushort pwHotkey);
-            [PreserveSig] int SetHotkey(ushort wHotkey);
-            [PreserveSig] int GetShowCmd(out int piShowCmd);
-            [PreserveSig] int SetShowCmd(int iShowCmd);
-            [PreserveSig] int GetIconLocation([MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszIconPath, int cch, out int piIcon);
-            [PreserveSig] int SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string pszIconPath, int iIcon);
-            [PreserveSig] int SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string pszPathRel, uint dwReserved);
-            [PreserveSig] int Resolve(IntPtr hwnd, uint fFlags);
-            [PreserveSig] int SetPath([MarshalAs(UnmanagedType.LPWStr)] string pszFile);
-        }
-
-        [ComImport, Guid("0000010b-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface IPersistFile
-        {
-            [PreserveSig] int GetClassID(out Guid pClassID);
-            [PreserveSig] int IsDirty();
-            [PreserveSig] int Load([MarshalAs(UnmanagedType.LPWStr)] string pszFileName, uint dwMode);
-            [PreserveSig] int Save([MarshalAs(UnmanagedType.LPWStr)] string pszFileName, bool fRemember);
-            [PreserveSig] int SaveCompleted([MarshalAs(UnmanagedType.LPWStr)] string pszFileName);
-            [PreserveSig] int GetCurFile([MarshalAs(UnmanagedType.LPWStr)] out string ppszFileName);
-        }
     }
 }

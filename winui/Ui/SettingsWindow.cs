@@ -40,10 +40,12 @@ namespace MyDesktopMenu.Ui
         private TextBlock _heightVal;
         private TextBlock _opacityVal;
         private TextBlock _hexVal;
-        private TextBox _updateUrl;
         private Button _pinBtn;
         private TextBlock _pinStatus;
         private bool _loading = true;
+        private bool _dragging;
+        private Native.POINT _dragStart;
+        private Windows.Graphics.PointInt32 _winStart;
         private BackdropHost _backdrop;
         private IntPtr _hwnd;
         private readonly List<TextBlock> _texts = new List<TextBlock>();
@@ -66,9 +68,28 @@ namespace MyDesktopMenu.Ui
             this.AppWindow.Resize(new Windows.Graphics.SizeInt32(460, 680));
             FluentMaterial.StyleHwnd(hwnd);
             Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
-            var da = DisplayArea.GetFromWindowId(this.AppWindow.Id, DisplayAreaFallback.Primary);
-            var wa = da.WorkArea;
-            this.AppWindow.Move(new Windows.Graphics.PointInt32(wa.X + (wa.Width - 460) / 2, wa.Y + (wa.Height - 680) / 2));
+            var presenter = this.AppWindow.Presenter as OverlappedPresenter;
+            if (presenter != null)
+            {
+                presenter.IsMaximizable = false;
+                presenter.IsResizable = false;
+            }
+            if (_settings.SettingsX != int.MinValue && _settings.SettingsY != int.MinValue && OnScreen(_settings.SettingsX, _settings.SettingsY))
+                this.AppWindow.Move(new Windows.Graphics.PointInt32(_settings.SettingsX, _settings.SettingsY));
+            else
+            {
+                var da = DisplayArea.GetFromWindowId(this.AppWindow.Id, DisplayAreaFallback.Primary);
+                var wa = da.WorkArea;
+                this.AppWindow.Move(new Windows.Graphics.PointInt32(wa.X + (wa.Width - 460) / 2, wa.Y + (wa.Height - 680) / 2));
+            }
+            this.AppWindow.Changed += delegate(AppWindow sender, AppWindowChangedEventArgs args)
+            {
+                if (args.DidPositionChange)
+                {
+                    _settings.SettingsX = sender.Position.X;
+                    _settings.SettingsY = sender.Position.Y;
+                }
+            };
             _backdrop = new BackdropHost(this);
 
             _root = new Border
@@ -77,7 +98,7 @@ namespace MyDesktopMenu.Ui
                 BorderThickness = new Thickness(1),
                 Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0))
             };
-            var layout = new Grid { Margin = new Thickness(24, 20, 24, 16) };
+            var layout = new Grid();
             layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -85,12 +106,39 @@ namespace MyDesktopMenu.Ui
             Content = _root;
             _root.RequestedTheme = AppSettings.IsSystemLightTheme() ? ElementTheme.Light : ElementTheme.Dark;
 
+            // Win11-style drag on the top strip. A system modal move loop would nest
+            // the CoreMessaging pump and failfast, so move the window per pointer tick.
+            var header = new Grid
+            {
+                Height = 44,
+                Padding = new Thickness(24, 12, 24, 0),
+                Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0))
+            };
             var title = new TextBlock { Text = "设置", FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
             _texts.Add(title);
-            Grid.SetRow(title, 0);
-            layout.Children.Add(title);
+            header.Children.Add(title);
+            header.PointerPressed += delegate(object s, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+            {
+                if (!e.GetCurrentPoint(header).Properties.IsLeftButtonPressed) return;
+                Native.GetCursorPos(out _dragStart);
+                _winStart = this.AppWindow.Position;
+                _dragging = true;
+                header.CapturePointer(e.Pointer);
+                e.Handled = true;
+            };
+            header.PointerMoved += delegate(object s, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+            {
+                if (!_dragging) return;
+                Native.POINT c;
+                Native.GetCursorPos(out c);
+                this.AppWindow.Move(new Windows.Graphics.PointInt32(_winStart.X + c.x - _dragStart.x, _winStart.Y + c.y - _dragStart.y));
+            };
+            header.PointerReleased += delegate(object s, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) { _dragging = false; };
+            header.PointerCaptureLost += delegate(object s, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) { _dragging = false; };
+            Grid.SetRow(header, 0);
+            layout.Children.Add(header);
 
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(24, 12, 24, 16) };
             Grid.SetRow(buttons, 2);
             var reset = new Button { Content = "恢复默认", FontSize = 13 };
             reset.Click += delegate
@@ -107,7 +155,7 @@ namespace MyDesktopMenu.Ui
             layout.Children.Add(buttons);
 
             var body = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
-            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = body };
+            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = body, Margin = new Thickness(24, 0, 24, 0) };
             Grid.SetRow(scroll, 1);
             layout.Children.Add(scroll);
 
@@ -202,7 +250,7 @@ namespace MyDesktopMenu.Ui
                 _settings.Preview = i == 0;
                 Commit(false);
             });
-            body.Children.Add(CardRow("文件预览", "面板内与桌面相同的缩略图；快捷方式不带箭头", _previewCombo));
+            body.Children.Add(CardRow("文件预览", "面板内与桌面一致的缩略图与快捷方式角标", _previewCombo));
 
             _opacitySection = SectionLabel("透明度");
             body.Children.Add(_opacitySection);
@@ -220,36 +268,9 @@ namespace MyDesktopMenu.Ui
             body.Children.Add(_opacityHint);
 
             body.Children.Add(SectionLabel("更新"));
-            var verText = new TextBlock
-            {
-                Text = "当前版本 v" + System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(),
-                FontSize = 12,
-                Margin = new Thickness(0, 2, 0, 8)
-            };
-            _texts.Add(verText);
-            body.Children.Add(verText);
             var checkBtn = new Button { Content = "检查更新", FontSize = 13, HorizontalAlignment = HorizontalAlignment.Left };
             checkBtn.Click += delegate { if (_checkUpdate != null) _checkUpdate(); };
             body.Children.Add(checkBtn);
-            var urlLabel = new TextBlock { Text = "更新源地址（留空 = GitHub 仓库 " + UpdateService.GitHubRepo + "）", FontSize = 12, Margin = new Thickness(0, 12, 0, 4) };
-            _texts.Add(urlLabel);
-            body.Children.Add(urlLabel);
-            _updateUrl = new TextBox
-            {
-                FontSize = 12,
-                MinHeight = 0,
-                AcceptsReturn = false,
-                IsSpellCheckEnabled = false,
-                IsTextPredictionEnabled = false,
-                BorderThickness = new Thickness(0),
-                Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0))
-            };
-            _updateUrl.LostFocus += delegate
-            {
-                _settings.UpdateUrl = _updateUrl.Text.Trim();
-                _settings.Save();
-            };
-            body.Children.Add(_updateUrl);
 
             LoadValues();
             ApplyTheme();
@@ -275,6 +296,17 @@ namespace MyDesktopMenu.Ui
             _backdrop.Apply(_settings, _root);
             Native.ShowWindow(_hwnd, Native.SW_SHOWNOACTIVATE);
             Activate();
+        }
+
+        private static bool OnScreen(int x, int y)
+        {
+            // DisplayArea.FindAll() enumeration throws InvalidCastException in this
+            // SDK's WinRT projection; the virtual screen metric is enough here.
+            int vx = Native.GetSystemMetrics(Native.SM_XVIRTUALSCREEN);
+            int vy = Native.GetSystemMetrics(Native.SM_YVIRTUALSCREEN);
+            int vw = Native.GetSystemMetrics(Native.SM_CXVIRTUALSCREEN);
+            int vh = Native.GetSystemMetrics(Native.SM_CYVIRTUALSCREEN);
+            return x + 460 > vx && x < vx + vw && y + 680 > vy && y < vy + vh;
         }
 
         private static Color ParseHex(string hex)
@@ -397,7 +429,6 @@ namespace MyDesktopMenu.Ui
             _rSlider.Value = _settings.ColorR;
             _gSlider.Value = _settings.ColorG;
             _bSlider.Value = _settings.ColorB;
-            _updateUrl.Text = _settings.UpdateUrl;
             _loading = false;
             UpdateColorUi();
         }

@@ -67,19 +67,6 @@ namespace DesktopOrganizer
             }
         }
 
-        public static UpdateInfo Fetch(string url)
-        {
-            using (var cts = new CancellationTokenSource(10000))
-            using (var stream = Http.GetStreamAsync(url, cts.Token).GetAwaiter().GetResult())
-            {
-                var ser = new DataContractJsonSerializer(typeof(UpdateInfo));
-                var info = (UpdateInfo)ser.ReadObject(stream);
-                if (info == null || string.IsNullOrEmpty(info.version) || string.IsNullOrEmpty(info.url))
-                    throw new Exception("更新源格式不正确");
-                return info;
-            }
-        }
-
         public static void Download(string url, string dest, Action<double> progress)
         {
             using (var cts = new CancellationTokenSource(30000))
