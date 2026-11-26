@@ -2,7 +2,7 @@
 
 **English** | [中文](README.md)
 
-[![Platform](https://img.shields.io/badge/platform-Windows_11-x64-blue)](#-introduction)
+[![Platform](https://img.shields.io/badge/platform-Windows_11_x64-blue)](#-introduction)
 [![License](https://img.shields.io/badge/license-MIT-green)](#-license)
 
 A Windows desktop organizer built with **WinUI3 + C#**: your desktop icons live in a Start-menu-style panel while the desktop keeps only the wallpaper. A real pinned taskbar button toggles the panel; desktop icons are restored on exit.

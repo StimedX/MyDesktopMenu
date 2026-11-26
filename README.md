@@ -2,7 +2,7 @@
 
 [English](README.en.md) | **中文**
 
-[![Platform](https://img.shields.io/badge/platform-Windows_11-x64-blue)](#-项目简介-introduction)
+[![Platform](https://img.shields.io/badge/platform-Windows_11_x64-blue)](#-项目简介-introduction)
 [![License](https://img.shields.io/badge/license-MIT-green)](#-开源协议-license)
 
 一个基于 **WinUI3 + C#** 的 Windows 桌面整理工具：把桌面图标收进开始菜单式的面板，桌面只留壁纸；任务栏真实固定按钮一键开关，退出时自动恢复桌面图标。
