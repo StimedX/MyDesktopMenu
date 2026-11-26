@@ -143,6 +143,12 @@ namespace MyDesktopMenu.Ui
                     CloseOpenPopups();
                     HidePanel();
                 }
+                else if (e.WindowActivationState != WindowActivationState.Deactivated)
+                {
+                    // The taskbar-click suppression must not linger into later
+                    // deactivations (it pinned the panel on the first open).
+                    _suppressDeactivateHide = false;
+                }
             };
             _root.KeyDown += delegate(object s, KeyRoutedEventArgs e)
             {
@@ -701,9 +707,18 @@ namespace MyDesktopMenu.Ui
                 int m = wParam.ToInt32();
                 if (m == Native.WM_LBUTTONDOWN || m == Native.WM_RBUTTONDOWN || m == Native.WM_MBUTTONDOWN)
                 {
-                    // While a menu/submenu/rename is open, clicks belong to it, not to dismissal.
+                    // While a menu/submenu/rename is open, clicks belong to it — unless
+                    // they land in another process's window, which must dismiss all.
                     if (MenuBlocking())
+                    {
+                        var mi = (Native.MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Native.MSLLHOOKSTRUCT));
+                        IntPtr under = Native.WindowFromPoint(mi.pt);
+                        uint upid;
+                        Native.GetWindowThreadProcessIdOut(under, out upid);
+                        if (under != _hwnd && upid != Native.GetCurrentProcessId())
+                            _dq.TryEnqueue(delegate { CloseOpenPopups(); HidePanel(); });
                         return Native.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
+                    }
                     var info = (Native.MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Native.MSLLHOOKSTRUCT));
                     bool exempt = m == Native.WM_LBUTTONDOWN && IgnoreClickHwnd != IntPtr.Zero &&
                         Native.WindowFromPoint(info.pt) == IgnoreClickHwnd;

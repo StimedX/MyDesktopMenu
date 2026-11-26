@@ -118,9 +118,9 @@ namespace MyDesktopMenu.Ui
                     string text = kv.Text;
                     var mi = Item(text, null, delegate
                     {
-                        if (text == "文件夹") FileOps.CreateNew(DesktopDir, ".folder");
+                        if (text == "文件夹") FileOps.CreateNew(DesktopDir, ".folder", text);
                         else if (text == "快捷方式") FileOps.CreateShortcut(DesktopDir);
-                        else if (typeMap.ContainsKey(text)) FileOps.CreateNew(DesktopDir, typeMap[text]);
+                        else if (typeMap.ContainsKey(text)) FileOps.CreateNew(DesktopDir, typeMap[text], text);
                         else ShellMenu.InvokeNew(newCtx, id, newFirst, _hwnd);
                         RefreshItems();
                     });
@@ -130,7 +130,7 @@ namespace MyDesktopMenu.Ui
             }
             else
             {
-                var mf = Item("文件夹", null, delegate { FileOps.CreateNew(DesktopDir, ".folder"); RefreshItems(); });
+                var mf = Item("文件夹", null, delegate { FileOps.CreateNew(DesktopDir, ".folder", "文件夹"); RefreshItems(); });
                 byte[] i0 = ShellIcons.TypeIconPng(".folder");
                 if (i0 != null) mf.Icon = new ImageIcon { Source = FromPng(i0), Width = 16, Height = 16 };
                 neu.Items.Add(mf);
@@ -142,7 +142,7 @@ namespace MyDesktopMenu.Ui
                 {
                     if (!added.Add(t.Value)) continue;
                     string ext = t.Key;
-                    var mi = Item(t.Value, null, delegate { FileOps.CreateNew(DesktopDir, ext); RefreshItems(); });
+                    var mi = Item(t.Value, null, delegate { FileOps.CreateNew(DesktopDir, ext, t.Value); RefreshItems(); });
                     byte[] ic = ShellIcons.TypeIconPng(ext);
                     if (ic != null) mi.Icon = new ImageIcon { Source = FromPng(ic), Width = 16, Height = 16 };
                     neu.Items.Add(mi);

@@ -120,9 +120,12 @@ namespace DesktopOrganizer
                                 bool nullFile = k.GetValue("NullFile") != null;
                                 string template = k.GetValue("FileName") as string;
                                 byte[] data = k.GetValue("Data") as byte[];
-                                if (!nullFile && string.IsNullOrEmpty(template) && data == null) continue;
-                                string name = k.GetValue("MenuText") as string;
-                                if (string.IsNullOrEmpty(name)) name = FriendlyName(root, ext);
+                                // Office entries carry only a Command value; still list them.
+                                bool command = k.GetValue("Command") != null;
+                                if (!nullFile && string.IsNullOrEmpty(template) && data == null && !command) continue;
+                                string name = Expand(k.GetValue("MenuText") as string);
+                                if (string.IsNullOrEmpty(name)) name = Expand(k.GetValue("ItemName") as string);
+                                if (string.IsNullOrEmpty(name)) name = Expand(FriendlyName(root, ext));
                                 if (name == null) continue;
                                 list.Add(new KeyValuePair<string, string>(ext, name));
                             }
@@ -134,7 +137,7 @@ namespace DesktopOrganizer
             catch { }
             EnsureType(list, ".txt", "文本文档");
             EnsureType(list, ".bmp", "BMP 图像");
-            EnsureType(list, ".rtf", "RTF 格式");
+            EnsureType(list, ".rtf", "RTF 文件");
             EnsureType(list, ".zip", "ZIP 压缩文件夹");
             list.Sort(delegate(KeyValuePair<string, string> a, KeyValuePair<string, string> b) { return string.Compare(a.Value, b.Value, StringComparison.CurrentCultureIgnoreCase); });
             return list;
@@ -215,6 +218,9 @@ namespace DesktopOrganizer
                 {
                     string progid = e?.GetValue(null) as string;
                     if (string.IsNullOrEmpty(progid)) return null;
+                    // WPS/ET nest ShellNew under the extension's progid subkey.
+                    var nested = root.OpenSubKey(ext + "\\" + progid + "\\ShellNew");
+                    if (nested != null) return nested;
                     return root.OpenSubKey(progid + "\\ShellNew");
                 }
             }
@@ -239,11 +245,12 @@ namespace DesktopOrganizer
             catch { return null; }
         }
 
-        public static string CreateNew(string dir, string ext)
+        public static string CreateNew(string dir, string ext, string menuText)
         {
             try
             {
-                string baseName = "新建" + (ext == ".folder" ? "文件夹" : FriendlyName(Registry.ClassesRoot, ext));
+                // Explorer names new items "新建 <menu text>" (with the space).
+                string baseName = "新建 " + menuText;
                 if (ext == ".folder")
                 {
                     string d = Unique(Path.Combine(dir, baseName), true);
@@ -277,6 +284,21 @@ namespace DesktopOrganizer
                 return target;
             }
             catch { return null; }
+        }
+
+        [DllImport("shlwapi.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+        private static extern int SHLoadIndirectString(string pszSource, System.Text.StringBuilder pszOutBuf, uint cchOutBuf, IntPtr ppvReserved);
+
+        private static string Expand(string s)
+        {
+            if (string.IsNullOrEmpty(s) || s[0] != '@') return s;
+            var sb = new System.Text.StringBuilder(512);
+            try
+            {
+                SHLoadIndirectString(s, sb, (uint)sb.Capacity, IntPtr.Zero);
+                return sb.ToString();
+            }
+            catch { return s; }
         }
 
         private static string TemplateFor(string ext)
