@@ -62,7 +62,7 @@ namespace MyDesktopMenu.Ui
             stack.Children.Add(new TextBlock { Text = "检查更新", FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = _fg });
             _status = new TextBlock { Text = "正在检查更新…", FontSize = 13, Foreground = _fgSoft, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 0) };
             stack.Children.Add(_status);
-            _notes = new TextBlock { FontSize = 12, Foreground = _fgSoft, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), MaxHeight = 90 };
+            _notes = new TextBlock { FontSize = 12, Foreground = _fgSoft, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
             stack.Children.Add(_notes);
             _progress = new ProgressBar { Height = 4, Margin = new Thickness(0, 14, 0, 0), Visibility = Visibility.Collapsed, Minimum = 0, Maximum = 1 };
             stack.Children.Add(_progress);
@@ -78,6 +78,18 @@ namespace MyDesktopMenu.Ui
         private void HideNow()
         {
             Native.ShowWindow(_hwnd, Native.SW_HIDE);
+        }
+
+        // Grow with the release notes instead of clipping them at a fixed height.
+        private void FitHeight()
+        {
+            _root.Measure(new Windows.Foundation.Size(460, double.PositiveInfinity));
+            int h = (int)Math.Ceiling(_root.DesiredSize.Height) + 2;
+            var da = DisplayArea.GetFromWindowId(this.AppWindow.Id, DisplayAreaFallback.Primary);
+            var wa = da.WorkArea;
+            h = Math.Min(h, wa.Height - 24);
+            this.AppWindow.Resize(new Windows.Graphics.SizeInt32(460, h));
+            this.AppWindow.Move(new Windows.Graphics.PointInt32(wa.X + (wa.Width - 460) / 2, wa.Y + (wa.Height - h) / 2));
         }
 
         public void Recheck()
@@ -159,6 +171,7 @@ namespace MyDesktopMenu.Ui
                 _buttons.Children.Add(pri);
             }
             _buttons.Visibility = showClose || primaryText != null ? Visibility.Visible : Visibility.Collapsed;
+            FitHeight();
         }
 
         private void BeginDownload()
@@ -167,6 +180,7 @@ namespace MyDesktopMenu.Ui
             _progress.Visibility = Visibility.Visible;
             _progress.Value = 0;
             _status.Text = "正在下载更新…";
+            FitHeight();
             _setupPath = Path.Combine(Path.GetTempPath(), "MyDesktopMenu-Setup-" + _info.version + ".exe");
             string path = _setupPath;
             UpdateInfo info = _info;

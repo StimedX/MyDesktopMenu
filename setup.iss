@@ -1,6 +1,6 @@
 #define MyAppName "MyDesktopMenu"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.5.8"
+  #define MyAppVersion "1.5.9"
 #endif
 #define MyAppExeName "MyDesktopMenu.exe"
 #define WinUIOut "winui\bin\Release\net8.0-windows10.0.19041.0\win-x64"
@@ -15,7 +15,7 @@ DefaultDirName={localappdata}\Programs\MyDesktopMenu
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-UsePreviousAppDir=no
+UsePreviousAppDir=yes
 OutputDir=dist
 OutputBaseFilename=MyDesktopMenu-Setup-{#MyAppVersion}
 SetupIconFile=assets\app.ico

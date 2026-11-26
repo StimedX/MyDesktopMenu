@@ -19,9 +19,9 @@
     <EnableDefaultPageItems>false</EnableDefaultPageItems>
     <UseWinUI>true</UseWinUI>
     <DefineConstants>DISABLE_XAML_GENERATED_MAIN</DefineConstants>
-    <AssemblyVersion>1.5.8.0</AssemblyVersion>
-    <FileVersion>1.5.8.0</FileVersion>
-    <Version>1.5.8</Version>
+    <AssemblyVersion>1.5.9.0</AssemblyVersion>
+    <FileVersion>1.5.9.0</FileVersion>
+    <Version>1.5.9</Version>
     <Product>MyDesktopMenu</Product>
     <AssemblyTitle>MyDesktopMenu</AssemblyTitle>
   </PropertyGroup>

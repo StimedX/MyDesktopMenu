@@ -138,6 +138,12 @@ namespace MyDesktopMenu.Ui
                 if (e.WindowActivationState == WindowActivationState.Deactivated && _shown && !_hiding)
                 {
                     if (_suppressDeactivateHide) { _suppressDeactivateHide = false; return; }
+                    // Shell delete/progress dialogs belong to our own process; their
+                    // activation must not collapse the panel.
+                    IntPtr fg = Native.GetForegroundWindow();
+                    uint fpid;
+                    Native.GetWindowThreadProcessIdOut(fg, out fpid);
+                    if (fpid == Native.GetCurrentProcessId()) return;
                     // An outside click that deactivates us must dismiss menus too,
                     // otherwise the flyout and panel stay pinned on top.
                     CloseOpenPopups();
@@ -740,7 +746,15 @@ namespace MyDesktopMenu.Ui
                     Native.RECT r;
                     Native.GetWindowRect(_hwnd, out r);
                     if (info.pt.x < r.Left || info.pt.x > r.Right || info.pt.y < r.Top || info.pt.y > r.Bottom)
-                        _dq.TryEnqueue(delegate { HidePanel(); });
+                    {
+                        // Clicks landing on our own dialogs (shell delete UI etc.)
+                        // are not outside-click dismissal.
+                        IntPtr under = Native.WindowFromPoint(info.pt);
+                        uint upid;
+                        Native.GetWindowThreadProcessIdOut(under, out upid);
+                        if (upid != Native.GetCurrentProcessId())
+                            _dq.TryEnqueue(delegate { HidePanel(); });
+                    }
                 }
             }
             return Native.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
