@@ -30,11 +30,19 @@ namespace DesktopOrganizer
                 if (hr != 0 || folder == null) return;
                 if (path != null)
                 {
-                    uint eaten = 0, attr = 0;
-                    hr = folder.ParseDisplayName(owner, IntPtr.Zero, path, out eaten, out pidl, ref attr);
+                    // Desktop-root ParseDisplayName mis-resolves absolute paths to
+                    // This PC; bind the parsed pidl to its parent and use the child.
+                    uint attr = 0;
+                    hr = SHParseDisplayName(path, IntPtr.Zero, out pidl, 0, out attr);
                     if (hr != 0 || pidl == IntPtr.Zero) return;
+                    Guid sf = typeof(IShellFolder).GUID;
+                    IShellFolder parent;
+                    IntPtr child;
+                    hr = SHBindToParent(pidl, ref sf, out parent, out child);
+                    if (hr != 0 || parent == null) return;
                     Guid iid = typeof(IContextMenu).GUID;
-                    hr = folder.GetUIObjectOf(owner, 1, new IntPtr[] { pidl }, ref iid, IntPtr.Zero, out ctxObj);
+                    hr = parent.GetUIObjectOf(owner, 1, new IntPtr[] { child }, ref iid, IntPtr.Zero, out ctxObj);
+                    Marshal.ReleaseComObject(parent);
                 }
                 else
                 {
@@ -140,6 +148,11 @@ namespace DesktopOrganizer
                     if (!label.StartsWith("新建")) continue;
                     IntPtr sub = GetSubMenu(hMenu, i);
                     if (sub == IntPtr.Zero) continue;
+                    // The shell populates the New submenu lazily on WM_INITMENUPOPUP.
+                    var c3 = ctxObj as IContextMenu3;
+                    var c2 = ctxObj as IContextMenu2;
+                    if (c3 != null) { IntPtr r; c3.HandleMenuMsg2(WM_INITMENUPOPUP, sub, (IntPtr)i, out r); }
+                    else if (c2 != null) c2.HandleMenuMsg(WM_INITMENUPOPUP, sub, (IntPtr)i);
                     int n = GetMenuItemCount(sub);
                     for (int j = 0; j < n; j++)
                     {
@@ -256,6 +269,12 @@ namespace DesktopOrganizer
 
         [DllImport("shell32.dll", PreserveSig = false)]
         private static extern int SHGetDesktopFolder(out IShellFolder ppshf);
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+        private static extern int SHParseDisplayName(string pszName, IntPtr pbc, out IntPtr ppidl, uint sfgaoIn, out uint psfgaoOut);
+
+        [DllImport("shell32.dll", PreserveSig = false)]
+        private static extern int SHBindToParent(IntPtr pidl, ref Guid riid, out IShellFolder ppshf, out IntPtr ppidlLast);
 
         [DllImport("user32.dll")]
         private static extern IntPtr CreatePopupMenu();

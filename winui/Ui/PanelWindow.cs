@@ -402,13 +402,16 @@ namespace MyDesktopMenu.Ui
 
         private Border MakeTile(DesktopItem item)
         {
+            int icon = _viewSize == 0 ? 24 : _viewSize == 2 ? 48 : 32;
+            double tw = _viewSize == 0 ? 76 : _viewSize == 2 ? 116 : 96;
+            double th = _viewSize == 0 ? 70 : _viewSize == 2 ? 100 : 84;
             var sp = new StackPanel();
             var img = new Image
             {
-                Width = 32,
-                Height = 32,
+                Width = icon,
+                Height = icon,
                 HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 6, 0, 0)
+                Margin = new Thickness(0, _viewSize == 0 ? 4 : 6, 0, 0)
             };
             sp.Children.Add(img);
             if (item.IsRecycleBin)
@@ -425,18 +428,18 @@ namespace MyDesktopMenu.Ui
             sp.Children.Add(new TextBlock
             {
                 Text = item.Name,
-                FontSize = 12,
+                FontSize = _viewSize == 2 ? 13 : 12,
                 Foreground = (SolidColorBrush)Application.Current.Resources["TextFillColorPrimaryBrush"],
                 TextAlignment = TextAlignment.Center,
                 TextWrapping = TextWrapping.Wrap,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxHeight = 32,
-                Margin = new Thickness(4, 4, 4, 0)
+                MaxHeight = _viewSize == 0 ? 26 : _viewSize == 2 ? 40 : 32,
+                Margin = new Thickness(_viewSize == 0 ? 2 : 4, _viewSize == 0 ? 2 : 4, _viewSize == 0 ? 2 : 4, 0)
             });
             var tile = new Border
             {
-                Width = 96,
-                Height = 84,
+                Width = tw,
+                Height = th,
                 CornerRadius = new CornerRadius(4),
                 Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
                 Child = sp,

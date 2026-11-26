@@ -20,6 +20,7 @@ namespace MyDesktopMenu.Ui
         private DesktopItem _pressItem;
         private DesktopItem _dragItem;
         private DesktopItem _dragOverItem;
+        private bool _dropAfter;
         private Point _pressPoint;
         private int _viewSize = 1; // 0 small 1 medium 2 large
         private string _sortKey = "manual";
@@ -92,7 +93,7 @@ namespace MyDesktopMenu.Ui
             sort.Items.Add(asc); sort.Items.Add(desc);
             f.Items.Add(sort);
 
-            f.Items.Add(Item("刷新", "", delegate { RefreshItems(); }, "F5"));
+            f.Items.Add(Item("刷新", "", delegate { ShellIcons.ClearCache(); RefreshItems(); }, "F5"));
             f.Items.Add(Item("粘贴", "", async delegate { await PasteAsync(); }, "Ctrl+V"));
             f.Items.Add(new MenuFlyoutSeparator());
 
@@ -123,15 +124,15 @@ namespace MyDesktopMenu.Ui
                 byte[] i1 = ShellIcons.TypeIconPng(".lnk");
                 if (i1 != null) ms.Icon = new ImageIcon { Source = FromPng(i1), Width = 16, Height = 16 };
                 neu.Items.Add(ms);
-            }
-            foreach (var t in FileOps.NewMenuTypes())
-            {
-                if (!added.Add(t.Value)) continue;
-                string ext = t.Key;
-                var mi = Item(t.Value, null, delegate { FileOps.CreateNew(DesktopDir, ext); RefreshItems(); });
-                byte[] ic = ShellIcons.TypeIconPng(ext);
-                if (ic != null) mi.Icon = new ImageIcon { Source = FromPng(ic), Width = 16, Height = 16 };
-                neu.Items.Add(mi);
+                foreach (var t in FileOps.NewMenuTypes())
+                {
+                    if (!added.Add(t.Value)) continue;
+                    string ext = t.Key;
+                    var mi = Item(t.Value, null, delegate { FileOps.CreateNew(DesktopDir, ext); RefreshItems(); });
+                    byte[] ic = ShellIcons.TypeIconPng(ext);
+                    if (ic != null) mi.Icon = new ImageIcon { Source = FromPng(ic), Width = 16, Height = 16 };
+                    neu.Items.Add(mi);
+                }
             }
             f.Items.Add(neu);
 
@@ -201,7 +202,7 @@ namespace MyDesktopMenu.Ui
                 var k = e.Key;
                 if (!searchFocused)
                 {
-                    if (k == Windows.System.VirtualKey.F5) { RefreshItems(); e.Handled = true; return; }
+                    if (k == Windows.System.VirtualKey.F5) { ShellIcons.ClearCache(); RefreshItems(); e.Handled = true; return; }
                     if (k == Windows.System.VirtualKey.Delete && _hoverItem != null) { FileOps.Recycle(new[] { _hoverItem.Path }); RefreshItems(); e.Handled = true; return; }
                     if (k == Windows.System.VirtualKey.F2 && _hoverItem != null) { RenameDialog(_hoverItem); e.Handled = true; return; }
                     if (k == Windows.System.VirtualKey.Enter && _hoverItem != null) { OpenItem(_hoverItem); e.Handled = true; return; }
@@ -318,6 +319,9 @@ namespace MyDesktopMenu.Ui
                 _dragItem = _pressItem;
             }
             _dragOverItem = ItemAt(p);
+            // Left half of a cell means "before it", right half means "after it",
+            // matching where the user visually aims instead of drag direction.
+            _dropAfter = _grid.ItemWidth > 0 && (p.X % _grid.ItemWidth) >= _grid.ItemWidth / 2;
         }
 
         internal bool EndDrag()
@@ -338,9 +342,8 @@ namespace MyDesktopMenu.Ui
             int di = names.IndexOf(drag.Name);
             int oi = names.IndexOf(over.Name);
             names.Remove(drag.Name);
-            // Insert at the target's original slot: before it when moving up,
-            // after it when moving down (indices shift by one after removal).
-            int idx = oi < 0 ? names.Count : (oi == di ? di : oi);
+            int desired = oi + (_dropAfter ? 1 : 0);
+            int idx = desired - (di < desired ? 1 : 0);
             names.Insert(idx, drag.Name);
             _settings.ManualOrder = names;
             _settings.Save();
