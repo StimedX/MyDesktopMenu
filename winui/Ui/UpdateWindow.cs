@@ -97,16 +97,19 @@ namespace MyDesktopMenu.Ui
             _notes.Text = "";
             if (string.IsNullOrEmpty(_settings.UpdateUrl))
             {
-                _status.Text = "尚未配置更新源地址。请在设置底部的「更新源地址」中填写 version.json 的 URL（例如 GitHub Releases 地址），之后即可一键检查并升级。";
-                SetButtons(true, "关闭", null);
-                return;
+                _status.Text = "正在从 GitHub 仓库检查更新…";
             }
-            _status.Text = "正在检查更新…";
+            else
+            {
+                _status.Text = "正在检查更新…";
+            }
             ThreadPool.QueueUserWorkItem(delegate
             {
                 try
                 {
-                    UpdateInfo info = UpdateService.Fetch(_settings.UpdateUrl);
+                    UpdateInfo info = string.IsNullOrEmpty(_settings.UpdateUrl)
+                        ? UpdateService.FetchGitHub()
+                        : UpdateService.Fetch(_settings.UpdateUrl);
                     _dq.TryEnqueue(delegate { OnFetched(info); });
                 }
                 catch (Exception ex)

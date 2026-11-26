@@ -231,7 +231,7 @@ namespace MyDesktopMenu.Ui
             var checkBtn = new Button { Content = "检查更新", FontSize = 13, HorizontalAlignment = HorizontalAlignment.Left };
             checkBtn.Click += delegate { if (_checkUpdate != null) _checkUpdate(); };
             body.Children.Add(checkBtn);
-            var urlLabel = new TextBlock { Text = "更新源地址（version.json 的 URL）", FontSize = 12, Margin = new Thickness(0, 12, 0, 4) };
+            var urlLabel = new TextBlock { Text = "更新源地址（留空 = GitHub 仓库 " + UpdateService.GitHubRepo + "）", FontSize = 12, Margin = new Thickness(0, 12, 0, 4) };
             _texts.Add(urlLabel);
             body.Children.Add(urlLabel);
             _updateUrl = new TextBox

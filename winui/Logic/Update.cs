@@ -18,8 +18,24 @@ namespace DesktopOrganizer
         [DataMember] public string notes = "";
     }
 
+    [DataContract]
+    internal class GitHubAsset
+    {
+        [DataMember] public string name = "";
+        [DataMember] public string browser_download_url = "";
+    }
+
+    [DataContract]
+    internal class GitHubRelease
+    {
+        [DataMember] public string tag_name = "";
+        [DataMember] public string body = "";
+        [DataMember] public GitHubAsset[] assets = new GitHubAsset[0];
+    }
+
     internal static class UpdateService
     {
+        public const string GitHubRepo = "StimedX/MyDesktopMenu";
         private static readonly HttpClient Http = CreateClient();
 
         private static HttpClient CreateClient()
@@ -27,7 +43,28 @@ namespace DesktopOrganizer
             var c = new HttpClient(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All });
             c.Timeout = Timeout.InfiniteTimeSpan;
             c.DefaultRequestHeaders.UserAgent.ParseAdd("MyDesktopMenu");
+            c.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
             return c;
+        }
+
+        // Default channel: the project's GitHub Releases (latest release's setup asset).
+        public static UpdateInfo FetchGitHub()
+        {
+            using (var cts = new CancellationTokenSource(10000))
+            using (var stream = Http.GetStreamAsync("https://api.github.com/repos/" + GitHubRepo + "/releases/latest", cts.Token).GetAwaiter().GetResult())
+            {
+                var ser = new DataContractJsonSerializer(typeof(GitHubRelease));
+                var rel = (GitHubRelease)ser.ReadObject(stream);
+                if (rel == null || string.IsNullOrEmpty(rel.tag_name)) throw new Exception("GitHub 仓库暂无 Release");
+                string exe = null;
+                if (rel.assets != null)
+                    foreach (var a in rel.assets)
+                        if (a != null && a.name != null && a.name.StartsWith("MyDesktopMenu-Setup", StringComparison.OrdinalIgnoreCase) && a.name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                        { exe = a.browser_download_url; break; }
+                if (string.IsNullOrEmpty(exe)) throw new Exception("最新 Release 未附带安装包资产");
+                string ver = rel.tag_name.TrimStart('v', 'V');
+                return new UpdateInfo { version = ver, url = exe, sha256 = "", notes = rel.body ?? "" };
+            }
         }
 
         public static UpdateInfo Fetch(string url)
