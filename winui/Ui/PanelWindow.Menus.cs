@@ -274,6 +274,15 @@ namespace MyDesktopMenu.Ui
             _pressItem = item; _pressPoint = p; _dragItem = null; _dragOverItem = null;
         }
 
+        // Unexpected capture loss must not commit a half-finished drag.
+        internal void CancelDrag()
+        {
+            if (_dragItem == null && _pressItem == null) return;
+            _pressItem = null; _dragItem = null; _dragOverItem = null;
+            DragVisualEnd();
+            if (_refreshPending) { _refreshPending = false; RefreshItems(); }
+        }
+
         internal void UpdateDrag(Point p)
         {
             if (_pressItem == null) return;
@@ -291,10 +300,17 @@ namespace MyDesktopMenu.Ui
             var drag = _dragItem; var over = _dragOverItem;
             _pressItem = null; _dragItem = null; _dragOverItem = null;
             DragVisualEnd();
+            // Dropping outside any tile cancels the move; appending to the end
+            // here used to teleport tiles when the pointer landed in a gap.
+            if (over == null || over.Name == drag.Name)
+            {
+                if (_refreshPending) { _refreshPending = false; RefreshItems(); }
+                return true;
+            }
             var names = new List<string>(_settings.ManualOrder);
             foreach (var x in _all) if (!names.Contains(x.Name)) names.Add(x.Name);
             int di = names.IndexOf(drag.Name);
-            int oi = over != null ? names.IndexOf(over.Name) : -1;
+            int oi = names.IndexOf(over.Name);
             names.Remove(drag.Name);
             // Insert at the target's original slot: before it when moving up,
             // after it when moving down (indices shift by one after removal).
@@ -324,6 +340,20 @@ namespace MyDesktopMenu.Ui
                 {
                     var b = h as Border;
                     if (b != null && b.Tag is DesktopItem) return (DesktopItem)b.Tag;
+                }
+                // Pointer landed in the gap between tiles (large view): snap to the
+                // nearest cell instead of reporting empty space.
+                if (p.X >= 0 && p.Y >= 0)
+                {
+                    int cols = Math.Max(1, (int)(_grid.ActualWidth / _grid.ItemWidth));
+                    int col = (int)(p.X / _grid.ItemWidth);
+                    int row = (int)(p.Y / _grid.ItemHeight);
+                    int idx = row * cols + col;
+                    if (col < cols && idx < _grid.Children.Count)
+                    {
+                        var b = _grid.Children[idx] as Border;
+                        if (b != null && b.Tag is DesktopItem) return (DesktopItem)b.Tag;
+                    }
                 }
             }
             catch { }

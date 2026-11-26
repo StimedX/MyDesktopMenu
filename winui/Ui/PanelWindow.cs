@@ -460,7 +460,7 @@ namespace MyDesktopMenu.Ui
             };
             tile.PointerPressed += delegate { tile.Background = (SolidColorBrush)Application.Current.Resources["SubtleFillColorTertiaryBrush"]; };
             tile.PointerExited += delegate { tile.Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)); };
-            tile.PointerCaptureLost += delegate(object s, PointerRoutedEventArgs e) { EndDrag(); };
+            tile.PointerCaptureLost += delegate(object s, PointerRoutedEventArgs e) { CancelDrag(); };
             tile.PointerReleased += delegate(object s, PointerRoutedEventArgs e)
             {
                 var p = e.GetCurrentPoint(tile);
