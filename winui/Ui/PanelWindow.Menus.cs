@@ -274,6 +274,30 @@ namespace MyDesktopMenu.Ui
             _pressItem = item; _pressPoint = p; _dragItem = null; _dragOverItem = null;
         }
 
+        // Drive the drag from root-level bubbling events: tile-level moves stop
+        // arriving once pointer capture is lost, which froze the ghost mid-drag.
+        private void InstallDrag()
+        {
+            _root.PointerMoved += delegate(object s, PointerRoutedEventArgs e)
+            {
+                if (_pressItem == null) return;
+                UpdateDrag(e.GetCurrentPoint(_grid).Position);
+                if (_dragItem != null)
+                {
+                    if (_ghost == null) DragVisualStart(_dragItem);
+                    DragVisualMove(e.GetCurrentPoint(_root).Position);
+                }
+            };
+            _root.PointerReleased += delegate(object s, PointerRoutedEventArgs e)
+            {
+                if (_dragItem == null) return;
+                if (e.GetCurrentPoint(_root).Properties.PointerUpdateKind != Microsoft.UI.Input.PointerUpdateKind.LeftButtonReleased) return;
+                UpdateDrag(e.GetCurrentPoint(_grid).Position);
+                EndDrag();
+                e.Handled = true;
+            };
+        }
+
         // Unexpected capture loss must not commit a half-finished drag.
         internal void CancelDrag()
         {
@@ -373,11 +397,19 @@ namespace MyDesktopMenu.Ui
             _layout.Children.Add(_dragLayer);
         }
 
-        internal void DragVisualStart(Border tile, Microsoft.UI.Xaml.Media.ImageSource icon)
+        internal void DragVisualStart(DesktopItem item)
         {
             EnsureDragLayer();
+            Border tile = null;
+            foreach (UIElement c in _grid.Children)
+            {
+                var b = c as Border;
+                if (b != null && ReferenceEquals(b.Tag, item)) { tile = b; break; }
+            }
+            if (tile == null) return;
             _dragTile = tile;
             tile.Opacity = 0.3;
+            var icon = ((Image)((StackPanel)tile.Child).Children[0]).Source;
             _ghost = new Image
             {
                 Source = icon,

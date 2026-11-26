@@ -108,6 +108,9 @@ namespace MyDesktopMenu.Ui
                 Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0))
             };
             var layout = new Grid();
+            // Alpha-1 (visually invisible) so empty panel areas stay hit-testable
+            // and root-level drag events keep arriving outside tiles.
+            layout.Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
             layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -144,6 +147,7 @@ namespace MyDesktopMenu.Ui
                 if (e.Key == Windows.System.VirtualKey.Escape) { HidePanel(); e.Handled = true; }
             };
             InstallKeys();
+            InstallDrag();
             _keySink = new Button { Width = 1, Height = 1, Opacity = 0, IsTabStop = true, Padding = new Thickness(0), BorderThickness = new Thickness(0), Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)) };
             Grid.SetRow(_keySink, 1);
             layout.Children.Add(_keySink);
@@ -440,36 +444,22 @@ namespace MyDesktopMenu.Ui
             };
             ToolTipService.SetToolTip(tile, item.IsRecycleBin ? "回收站" : item.Path);
             tile.PointerEntered += delegate { _hoverItem = item; tile.Background = (SolidColorBrush)Application.Current.Resources["SubtleFillColorSecondaryBrush"]; };
-            tile.PointerMoved += delegate(object s, PointerRoutedEventArgs e)
-            {
-                _hoverItem = item;
-                UpdateDrag(e.GetCurrentPoint(_grid).Position);
-                if (_dragItem == item)
-                {
-                    if (_ghost == null) DragVisualStart(tile, img.Source);
-                    DragVisualMove(e.GetCurrentPoint(_root).Position);
-                }
-            };
+            tile.PointerMoved += delegate { _hoverItem = item; };
             tile.PointerPressed += delegate(object s, PointerRoutedEventArgs e)
             {
                 if (e.GetCurrentPoint(tile).Properties.IsLeftButtonPressed)
-                {
                     BeginPress(item, e.GetCurrentPoint(_grid).Position);
-                    tile.CapturePointer(e.Pointer);
-                }
             };
             tile.PointerPressed += delegate { tile.Background = (SolidColorBrush)Application.Current.Resources["SubtleFillColorTertiaryBrush"]; };
             tile.PointerExited += delegate { tile.Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)); };
-            tile.PointerCaptureLost += delegate(object s, PointerRoutedEventArgs e) { CancelDrag(); };
             tile.PointerReleased += delegate(object s, PointerRoutedEventArgs e)
             {
                 var p = e.GetCurrentPoint(tile);
                 if (p.Properties.PointerUpdateKind == Microsoft.UI.Input.PointerUpdateKind.LeftButtonReleased)
                 {
-                    DragVisualEnd();
-                    bool dropped = EndDrag();
-                    tile.ReleasePointerCapture(e.Pointer);
-                    if (dropped) { e.Handled = true; return; }
+                    // Drag commits are handled at the root; a release here without
+                    // an active drag is a plain click.
+                    if (_dragItem != null) return;
                     OpenItem(item);
                 }
                 else if (p.Properties.PointerUpdateKind == Microsoft.UI.Input.PointerUpdateKind.RightButtonReleased)
@@ -638,6 +628,7 @@ namespace MyDesktopMenu.Ui
         {
             if (!_shown || _hiding) return;
             _hiding = true;
+            CancelDrag();
             var visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(_root);
             var comp = visual.Compositor;
             var ease = comp.CreateCubicBezierEasingFunction(new Vector2(0.4f, 0f), new Vector2(1f, 1f));
