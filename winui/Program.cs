@@ -232,7 +232,6 @@ namespace MyDesktopMenu
                 if (_toggleEvent != null) _toggleEvent.Dispose();
                 if (_settingsEvent != null) _settingsEvent.Dispose();
                 if (_exitEvent != null) _exitEvent.Dispose();
-                _settings.Save();
                 // Application.Exit() leaves the process alive with hidden WinUI windows
                 Environment.Exit(0);
             });

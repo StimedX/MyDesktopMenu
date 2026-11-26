@@ -74,22 +74,7 @@ namespace MyDesktopMenu.Ui
                 presenter.IsMaximizable = false;
                 presenter.IsResizable = false;
             }
-            if (_settings.SettingsX != int.MinValue && _settings.SettingsY != int.MinValue && OnScreen(_settings.SettingsX, _settings.SettingsY))
-                this.AppWindow.Move(new Windows.Graphics.PointInt32(_settings.SettingsX, _settings.SettingsY));
-            else
-            {
-                var da = DisplayArea.GetFromWindowId(this.AppWindow.Id, DisplayAreaFallback.Primary);
-                var wa = da.WorkArea;
-                this.AppWindow.Move(new Windows.Graphics.PointInt32(wa.X + (wa.Width - 460) / 2, wa.Y + (wa.Height - 680) / 2));
-            }
-            this.AppWindow.Changed += delegate(AppWindow sender, AppWindowChangedEventArgs args)
-            {
-                if (args.DidPositionChange)
-                {
-                    _settings.SettingsX = sender.Position.X;
-                    _settings.SettingsY = sender.Position.Y;
-                }
-            };
+            CenterOnWorkArea();
             _backdrop = new BackdropHost(this);
 
             _root = new Border
@@ -294,19 +279,16 @@ namespace MyDesktopMenu.Ui
             LoadValues();
             ApplyTheme();
             _backdrop.Apply(_settings, _root);
+            CenterOnWorkArea();
             Native.ShowWindow(_hwnd, Native.SW_SHOWNOACTIVATE);
             Activate();
         }
 
-        private static bool OnScreen(int x, int y)
+        private void CenterOnWorkArea()
         {
-            // DisplayArea.FindAll() enumeration throws InvalidCastException in this
-            // SDK's WinRT projection; the virtual screen metric is enough here.
-            int vx = Native.GetSystemMetrics(Native.SM_XVIRTUALSCREEN);
-            int vy = Native.GetSystemMetrics(Native.SM_YVIRTUALSCREEN);
-            int vw = Native.GetSystemMetrics(Native.SM_CXVIRTUALSCREEN);
-            int vh = Native.GetSystemMetrics(Native.SM_CYVIRTUALSCREEN);
-            return x + 460 > vx && x < vx + vw && y + 680 > vy && y < vy + vh;
+            var da = DisplayArea.GetFromWindowId(this.AppWindow.Id, DisplayAreaFallback.Primary);
+            var wa = da.WorkArea;
+            this.AppWindow.Move(new Windows.Graphics.PointInt32(wa.X + (wa.Width - 460) / 2, wa.Y + (wa.Height - 680) / 2));
         }
 
         private static Color ParseHex(string hex)
