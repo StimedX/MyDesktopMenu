@@ -79,6 +79,7 @@ namespace MyDesktopMenu
         private AppSettings _settings;
         private PanelWindow _panel;
         private SettingsWindow _settingsWindow;
+        private AboutWindow _aboutWindow;
         private ConsentWindow _consentWindow;
         private UpdateWindow _updateWindow;
         private TrayIcon _tray;
@@ -154,7 +155,18 @@ namespace MyDesktopMenu
             _tray = new TrayIcon();
             _tray.OpenPanel = delegate { if (_panel != null) _panel.ShowPanel(); };
             _tray.OpenSettings = ShowSettings;
+            _tray.OpenAbout = ShowAbout;
             _tray.ExitApp = delegate { Exit(true); };
+        }
+
+        private void ShowAbout()
+        {
+            if (_aboutWindow != null)
+            {
+                _aboutWindow.Reopen();
+                return;
+            }
+            _aboutWindow = new AboutWindow(_settings);
         }
 
         private void SetupIpc()

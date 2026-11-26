@@ -72,6 +72,8 @@ namespace MyDesktopMenu.Ui
         private DispatcherQueue _dq;
         private readonly List<FileSystemWatcher> _watchers = new List<FileSystemWatcher>();
         private DispatcherQueueTimer _refreshTimer;
+        private DispatcherQueueTimer _taskbarTimer;
+        private bool _taskbarHidePending;
         private bool _lastPreview;
         private IntPtr _mouseHook;
         private Native.LowLevelMouseProc _mouseProc;
@@ -92,6 +94,15 @@ namespace MyDesktopMenu.Ui
             _settings = settings;
             _lastPreview = settings.Preview;
             _dq = DispatcherQueue.GetForCurrentThread();
+            // Taskbar clicks dismiss like the Start menu, except our own launcher
+            // button whose toggle IPC arrives within this window and cancels it.
+            _taskbarTimer = _dq.CreateTimer();
+            _taskbarTimer.Interval = TimeSpan.FromMilliseconds(250);
+            _taskbarTimer.Tick += delegate
+            {
+                _taskbarTimer.Stop();
+                if (_taskbarHidePending) { _taskbarHidePending = false; HidePanel(); }
+            };
             _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
             Native.HideFromTaskbar(_hwnd);
             Title = "MyDesktopMenu";
@@ -605,6 +616,8 @@ namespace MyDesktopMenu.Ui
 
         public void ShowPanel()
         {
+            _taskbarHidePending = false;
+            _taskbarTimer.Stop();
             _hiding = false;
             RefreshItems();
             Position();
@@ -677,6 +690,8 @@ namespace MyDesktopMenu.Ui
 
         public void TogglePanel()
         {
+            _taskbarHidePending = false;
+            _taskbarTimer.Stop();
             if (_shown) HidePanel();
             else ShowPanel();
         }
@@ -738,6 +753,8 @@ namespace MyDesktopMenu.Ui
                         if (info.pt.x >= tr.Left && info.pt.x <= tr.Right && info.pt.y >= tr.Top && info.pt.y <= tr.Bottom)
                         {
                             _suppressDeactivateHide = true;
+                            _taskbarHidePending = true;
+                            _taskbarTimer.Start();
                             return Native.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
                         }
                     }

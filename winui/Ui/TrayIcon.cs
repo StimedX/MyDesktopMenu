@@ -8,6 +8,7 @@ namespace DesktopOrganizer
     {
         public Action OpenPanel;
         public Action OpenSettings;
+        public Action OpenAbout;
         public Action ExitApp;
 
         private IntPtr _hwnd;
@@ -68,6 +69,7 @@ namespace DesktopOrganizer
             IntPtr menu = Native.CreatePopupMenu();
             Native.AppendMenu(menu, Native.MF_STRING, new IntPtr(1), "打开面板");
             Native.AppendMenu(menu, Native.MF_STRING, new IntPtr(2), "设置");
+            Native.AppendMenu(menu, Native.MF_STRING, new IntPtr(4), "关于 MyDesktopMenu");
             Native.AppendMenu(menu, Native.MF_SEPARATOR, IntPtr.Zero, null);
             Native.AppendMenu(menu, Native.MF_STRING, new IntPtr(3), "退出（恢复桌面图标）");
             Native.ForceForeground(_hwnd);
@@ -77,6 +79,7 @@ namespace DesktopOrganizer
             Native.DestroyMenu(menu);
             if (cmd == 1 && OpenPanel != null) _dq.TryEnqueue(delegate { OpenPanel(); });
             else if (cmd == 2 && OpenSettings != null) _dq.TryEnqueue(delegate { OpenSettings(); });
+            else if (cmd == 4 && OpenAbout != null) _dq.TryEnqueue(delegate { OpenAbout(); });
             else if (cmd == 3 && ExitApp != null) _dq.TryEnqueue(delegate { ExitApp(); });
         }
 
