@@ -368,6 +368,8 @@ namespace MyDesktopMenu.Ui
 
         public void RefreshItems()
         {
+            // Rebuilding mid-drag destroys the captured tile and strands the ghost.
+            if (_dragItem != null) { _refreshPending = true; return; }
             _all = DesktopManager.GetItems();
             RebuildGrid();
         }
@@ -458,14 +460,16 @@ namespace MyDesktopMenu.Ui
             };
             tile.PointerPressed += delegate { tile.Background = (SolidColorBrush)Application.Current.Resources["SubtleFillColorTertiaryBrush"]; };
             tile.PointerExited += delegate { tile.Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)); };
+            tile.PointerCaptureLost += delegate(object s, PointerRoutedEventArgs e) { EndDrag(); };
             tile.PointerReleased += delegate(object s, PointerRoutedEventArgs e)
             {
                 var p = e.GetCurrentPoint(tile);
                 if (p.Properties.PointerUpdateKind == Microsoft.UI.Input.PointerUpdateKind.LeftButtonReleased)
                 {
                     DragVisualEnd();
+                    bool dropped = EndDrag();
                     tile.ReleasePointerCapture(e.Pointer);
-                    if (EndDrag()) { e.Handled = true; return; }
+                    if (dropped) { e.Handled = true; return; }
                     OpenItem(item);
                 }
                 else if (p.Properties.PointerUpdateKind == Microsoft.UI.Input.PointerUpdateKind.RightButtonReleased)

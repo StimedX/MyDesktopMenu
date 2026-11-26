@@ -304,6 +304,11 @@ namespace MyDesktopMenu.Ui
             _settings.Save();
             _sortKey = "manual";
             RebuildGrid();
+            if (_refreshPending)
+            {
+                _refreshPending = false;
+                RefreshItems();
+            }
             return true;
         }
 
@@ -326,8 +331,9 @@ namespace MyDesktopMenu.Ui
         }
 
         private Canvas _dragLayer;
-        private Border _ghost;
+        private Image _ghost;
         private Border _dragTile;
+        private bool _refreshPending;
 
         private void EnsureDragLayer()
         {
@@ -342,15 +348,13 @@ namespace MyDesktopMenu.Ui
             EnsureDragLayer();
             _dragTile = tile;
             tile.Opacity = 0.3;
-            _ghost = new Border
+            _ghost = new Image
             {
-                Width = 96,
-                Height = 84,
-                CornerRadius = new CornerRadius(4),
-                Background = (SolidColorBrush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
-                IsHitTestVisible = false,
-                Opacity = 0.9,
-                Child = new Image { Source = icon, Width = 32, Height = 32, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+                Source = icon,
+                Width = 48,
+                Height = 48,
+                Opacity = 0.8,
+                IsHitTestVisible = false
             };
             _dragLayer.Children.Add(_ghost);
         }
@@ -358,8 +362,8 @@ namespace MyDesktopMenu.Ui
         internal void DragVisualMove(Point pInRoot)
         {
             if (_ghost == null) return;
-            Canvas.SetLeft(_ghost, pInRoot.X - 48);
-            Canvas.SetTop(_ghost, pInRoot.Y - 42);
+            Canvas.SetLeft(_ghost, pInRoot.X - 24);
+            Canvas.SetTop(_ghost, pInRoot.Y - 24);
         }
 
         internal void DragVisualEnd()
