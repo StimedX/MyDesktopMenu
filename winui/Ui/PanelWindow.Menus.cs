@@ -278,7 +278,9 @@ namespace MyDesktopMenu.Ui
         // arriving once pointer capture is lost, which froze the ghost mid-drag.
         private void InstallDrag()
         {
-            _root.PointerMoved += delegate(object s, PointerRoutedEventArgs e)
+            // ScrollViewer marks PointerMoved handled for panning, so plain
+            // bubbling never reaches the root while the pointer is over tiles.
+            _root.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(delegate(object s, PointerRoutedEventArgs e)
             {
                 if (_pressItem == null) return;
                 UpdateDrag(e.GetCurrentPoint(_grid).Position);
@@ -287,15 +289,15 @@ namespace MyDesktopMenu.Ui
                     if (_ghost == null) DragVisualStart(_dragItem);
                     DragVisualMove(e.GetCurrentPoint(_root).Position);
                 }
-            };
-            _root.PointerReleased += delegate(object s, PointerRoutedEventArgs e)
+            }), true);
+            _root.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(delegate(object s, PointerRoutedEventArgs e)
             {
                 if (_dragItem == null) return;
                 if (e.GetCurrentPoint(_root).Properties.PointerUpdateKind != Microsoft.UI.Input.PointerUpdateKind.LeftButtonReleased) return;
                 UpdateDrag(e.GetCurrentPoint(_grid).Position);
                 EndDrag();
                 e.Handled = true;
-            };
+            }), true);
         }
 
         // Unexpected capture loss must not commit a half-finished drag.
