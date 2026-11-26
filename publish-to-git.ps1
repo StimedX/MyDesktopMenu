@@ -4,7 +4,7 @@ param([string]$Message = "sync: publish from workspace")
 $ErrorActionPreference = 'Stop'
 $src = 'D:\AIWorkSpace\QoderCn\Usual\DesktopOrganizer'
 $dst = 'D:\AIWorkSpace\git\MyDesktopMenu'
-robocopy $src $dst /E /XD .git bin obj dist /XF *.exe *.pdb /NFL /NDL /NJH /NJS /NP | Out-Null
+robocopy $src $dst /E /XD .git bin obj dist _scratch /XF *.exe *.pdb /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "robocopy failed $LASTEXITCODE" }
 Push-Location $dst
 git add -A

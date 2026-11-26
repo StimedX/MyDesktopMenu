@@ -1,12 +1,9 @@
 # MyDesktopMenu
 
-|                         |        |
-| ----------------------- | ------ |
-| [English](README.en.md) | **中文** |
+[English](README.en.md) | **中文**
 
-![Platform](https://img.shields.io/badge/platform-Windows%2011-x64-blue)
-
-![License](https://img.shields.io/badge/license-MIT-green)
+[![Platform](https://img.shields.io/badge/platform-Windows_11-x64-blue)](#-项目简介-introduction)
+[![License](https://img.shields.io/badge/license-MIT-green)](#-开源协议-license)
 
 一个基于 **WinUI3 + C#** 的 Windows 桌面整理工具：把桌面图标收进开始菜单式的面板，桌面只留壁纸；任务栏真实固定按钮一键开关，退出时自动恢复桌面图标。
 
@@ -46,26 +43,24 @@
 ## 🖼️ 界面截图 (Screenshots)
 
 | 主界面 | 设置 |
-| --- | -- |
-| 主界面 | 设置 |
+| --- | --- |
+| ![主界面](screenshots/panel.png) | ![设置](screenshots/settings.png) |
 
 | 背景右键与新建 | 搜索过滤 |
-| ------- | ---- |
-| 背景右键    | 搜索   |
-
-
+| --- | --- |
+| ![背景右键](screenshots/context-blank.png) | ![搜索](screenshots/search.png) |
 
 | 接管桌面 | 恢复桌面 |
-| ---- | ---- |
-| 接管   | 恢复   |
+| --- | --- |
+| ![接管](screenshots/desktop-takeover.png) | ![恢复](screenshots/desktop-restored.png) |
 
 | 任务栏按钮 | 检查更新 |
-| ----- | ---- |
-| 任务栏按钮 | 更新   |
+| --- | --- |
+| ![任务栏按钮](screenshots/taskbar-button.png) | ![更新](screenshots/update.png) |
 
 | 关于窗口 |
-| ---- |
-| 关于   |
+| --- |
+| ![关于](screenshots/about.png) |
 
 ## 🚀 如何安装/运行 (Installation)
 

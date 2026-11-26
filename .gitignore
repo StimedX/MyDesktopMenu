@@ -6,3 +6,4 @@ tools/
 *.pdb
 *.user
 .vs/
+_scratch/
