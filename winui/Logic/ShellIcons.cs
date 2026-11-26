@@ -76,6 +76,11 @@ namespace DesktopOrganizer
         private static byte[] Load(string path, bool preview, int size)
         {
             bool isLink = path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase);
+            if (path.StartsWith("shell:", StringComparison.OrdinalIgnoreCase))
+            {
+                byte[] shell = ShellImage(path, size, 0x04u | 0x01u);
+                if (shell != null) return shell;
+            }
             // Real thumbnails only (folder content previews, images); types without a
             // thumbnail provider fail here and keep the crisp shell icon below.
             if (preview)
@@ -86,6 +91,21 @@ namespace DesktopOrganizer
             byte[] icon = FileIcon(path);
             if (icon == null) icon = GenericIcon();
             return icon;
+        }
+
+        public static string DisplayName(string path)
+        {
+            IShellItem item = null;
+            try
+            {
+                Guid iid = typeof(IShellItem).GUID;
+                if (SHCreateItemFromParsingName(path, IntPtr.Zero, ref iid, out item) != 0 || item == null) return null;
+                string name;
+                item.GetDisplayName(0, out name);
+                return name;
+            }
+            catch { return null; }
+            finally { if (item != null) Marshal.ReleaseComObject(item); }
         }
 
         // Shell thumbnails keep their aspect ratio and .lnk images carry no overlay;

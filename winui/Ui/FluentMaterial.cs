@@ -44,11 +44,9 @@ namespace DesktopOrganizer
         public BackdropHost(Window window)
         {
             _window = window;
+            // Keep the active tint even when the window loses focus; the native
+            // inactive fallback would repaint the panel a different color.
             _cfg = new SystemBackdropConfiguration { IsInputActive = true };
-            window.Activated += delegate(object s, WindowActivatedEventArgs e)
-            {
-                _cfg.IsInputActive = e.WindowActivationState != WindowActivationState.Deactivated;
-            };
         }
 
         public bool Apply(AppSettings settings, Microsoft.UI.Xaml.Controls.Border root)

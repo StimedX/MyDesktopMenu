@@ -140,7 +140,7 @@ namespace MyDesktopMenu.Ui
             layout.Children.Add(buttons);
 
             var body = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
-            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = body, Margin = new Thickness(24, 0, 24, 0) };
+            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollMode = ScrollMode.Enabled, Content = body, Margin = new Thickness(24, 0, 24, 0) };
             Grid.SetRow(scroll, 1);
             layout.Children.Add(scroll);
 

@@ -509,8 +509,8 @@ namespace MyDesktopMenu.Ui
         {
             try
             {
-                if (item.IsRecycleBin)
-                    Process.Start("explorer.exe", "shell:RecycleBinFolder");
+                if (item.IsRecycleBin || item.Path.StartsWith("shell:", StringComparison.OrdinalIgnoreCase))
+                    Process.Start("explorer.exe", item.Path);
                 else
                     Process.Start(new ProcessStartInfo(item.Path) { UseShellExecute = true });
             }

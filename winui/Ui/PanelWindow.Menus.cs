@@ -293,9 +293,12 @@ namespace MyDesktopMenu.Ui
             DragVisualEnd();
             var names = new List<string>(_settings.ManualOrder);
             foreach (var x in _all) if (!names.Contains(x.Name)) names.Add(x.Name);
+            int di = names.IndexOf(drag.Name);
+            int oi = over != null ? names.IndexOf(over.Name) : -1;
             names.Remove(drag.Name);
-            int idx = over != null ? names.IndexOf(over.Name) : -1;
-            if (idx < 0) idx = names.Count;
+            // Insert at the target's original slot: before it when moving up,
+            // after it when moving down (indices shift by one after removal).
+            int idx = oi < 0 ? names.Count : (oi == di ? di : oi);
             names.Insert(idx, drag.Name);
             _settings.ManualOrder = names;
             _settings.Save();
@@ -308,7 +311,10 @@ namespace MyDesktopMenu.Ui
         {
             try
             {
-                var hits = Microsoft.UI.Xaml.Media.VisualTreeHelper.FindElementsInHostCoordinates(p, _grid);
+                // FindElementsInHostCoordinates expects root-relative points, not
+                // grid-relative ones; skipping the transform hit the wrong row.
+                Point host = _grid.TransformToVisual(_root).TransformPoint(p);
+                var hits = Microsoft.UI.Xaml.Media.VisualTreeHelper.FindElementsInHostCoordinates(host, _grid);
                 foreach (var h in hits)
                 {
                     var b = h as Border;

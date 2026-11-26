@@ -90,14 +90,49 @@ namespace DesktopOrganizer
                 if (a.IsFolder != b.IsFolder) return a.IsFolder ? -1 : 1;
                 return string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
             });
-            items.Add(new DesktopItem
+            foreach (string[] special in SpecialFolders)
             {
-                Name = "回收站",
-                Path = "shell:RecycleBinFolder",
-                IsFolder = true,
-                IsRecycleBin = true
-            });
+                if (!SpecialEnabled(special[0])) continue;
+                string path = special[0] == RecycleGuid ? "shell:RecycleBinFolder" : "shell:::" + special[0];
+                items.Add(new DesktopItem
+                {
+                    Name = ShellIcons.DisplayName(path) ?? special[2],
+                    Path = path,
+                    IsFolder = true,
+                    IsRecycleBin = special[0] == RecycleGuid
+                });
+            }
             return items;
+        }
+
+        private const string RecycleGuid = "{645FF040-5081-101B-9F08-00AA002F954E}";
+
+        // GUID, shell parsing name, fallback display name — mirrors the Win11
+        // "Desktop Icon Settings" checkboxes (HideDesktopIcons\NewStartPanel).
+        private static readonly string[][] SpecialFolders =
+        {
+            new[] { "{20D04FE0-3AEA-1069-A2D8-08002B30309D}", "shell:MyComputerFolder", "此电脑" },
+            new[] { "{59031A47-3F72-44A7-89C5-5595FE6B30EE}", "shell:UsersFilesFolder", "用户的文件" },
+            new[] { "{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}", "shell:NetworkPlacesFolder", "网络" },
+            new[] { "{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}", "shell:ControlPanelFolder", "控制面板" },
+            new[] { RecycleGuid, "shell:RecycleBinFolder", "回收站" },
+        };
+
+        private static bool SpecialEnabled(string guid)
+        {
+            try
+            {
+                using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel"))
+                {
+                    if (k != null)
+                    {
+                        object v = k.GetValue(guid);
+                        if (v is int) return (int)v == 0;
+                    }
+                }
+            }
+            catch { }
+            return guid == RecycleGuid;
         }
     }
 }
