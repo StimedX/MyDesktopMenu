@@ -135,7 +135,7 @@ namespace MyDesktopMenu.Ui
                 _settings.ResetDefaults();
                 _settings.Save();
                 LoadValues();
-                Commit(false);
+                Commit();
             };
             buttons.Children.Add(reset);
             var done = new Button { Content = "完成", FontSize = 13, Margin = new Thickness(8, 0, 0, 0), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
@@ -150,10 +150,10 @@ namespace MyDesktopMenu.Ui
 
             body.Children.Add(SectionLabel("接管与启动"));
             _takeOver = MakeToggle();
-            _takeOver.Toggled += delegate { if (!_loading) { _settings.TakeOver = _takeOver.IsOn; _settings.FirstRunDone = true; Commit(true); } };
+            _takeOver.Toggled += delegate { if (!_loading) { _settings.TakeOver = _takeOver.IsOn; _settings.FirstRunDone = true; CommitPolicy(); } };
             body.Children.Add(CardRow("接管桌面", "隐藏桌面图标，文件收纳进面板", _takeOver));
             _autoStart = MakeToggle();
-            _autoStart.Toggled += delegate { if (!_loading) { _settings.AutoStart = _autoStart.IsOn; Commit(true); } };
+            _autoStart.Toggled += delegate { if (!_loading) { _settings.AutoStart = _autoStart.IsOn; CommitPolicy(); } };
             body.Children.Add(CardRow("开机自启动", "登录进入桌面时即已接管", _autoStart));
 
             body.Children.Add(SectionLabel("任务栏"));
@@ -218,7 +218,7 @@ namespace MyDesktopMenu.Ui
             _materialCombo = MakeCombo(new string[] { "亚克力（开始菜单同款）", "云母（设置面板同款）" }, delegate(int i)
             {
                 _settings.Material = i == 1 ? Native.BACKDROP_MICA : Native.BACKDROP_ACRYLIC;
-                Commit(false);
+                Commit();
             });
             body.Children.Add(CardRow("面板材质", "与 Win11 开始菜单/设置相同的原生背景", _materialCombo));
 
@@ -226,7 +226,7 @@ namespace MyDesktopMenu.Ui
             _colorModeCombo = MakeCombo(new string[] { "跟随系统（默认，纯原生）", "自定义颜色" }, delegate(int i)
             {
                 _settings.UseThemeColor = i == 0;
-                Commit(false);
+                Commit();
             });
             body.Children.Add(CardRow("面板颜色", "跟随开始菜单颜色，或自定义取色", _colorModeCombo));
 
@@ -251,7 +251,7 @@ namespace MyDesktopMenu.Ui
                     _settings.ColorR = c.R; _settings.ColorG = c.G; _settings.ColorB = c.B;
                     _settings.UseThemeColor = false;
                     LoadValues();
-                    Commit(false);
+                    Commit();
                 };
                 swatches.Children.Add(sw);
             }
@@ -272,7 +272,7 @@ namespace MyDesktopMenu.Ui
             _previewCombo = MakeCombo(new string[] { "图片预览（默认）", "不预览" }, delegate(int i)
             {
                 _settings.Preview = i == 0;
-                Commit(false);
+                Commit();
             });
             body.Children.Add(CardRow("文件预览", "面板内与桌面一致的缩略图与快捷方式角标", _previewCombo));
 
@@ -410,7 +410,7 @@ namespace MyDesktopMenu.Ui
                 _settings.ColorG = (byte)_gSlider.Value;
                 _settings.ColorB = (byte)_bSlider.Value;
                 _settings.UseThemeColor = false;
-                Commit(false);
+                Commit();
             };
             return row;
         }
@@ -449,7 +449,7 @@ namespace MyDesktopMenu.Ui
                 _settings.PanelWidth = _widthSlider.Value;
                 _settings.PanelHeight = _heightSlider.Value;
                 _settings.Opacity = _opacitySlider.Value / 100.0;
-                Commit(false);
+                Commit();
             };
             return CardRow(label, null, ctrl);
         }
@@ -491,16 +491,23 @@ namespace MyDesktopMenu.Ui
             _hexVal.Text = string.Format("#{0:X2}{1:X2}{2:X2}", c.R, c.G, c.B);
         }
 
-        private void Commit(bool takeOverChanged)
+        private void Commit()
         {
             _settings.Clamp();
             _settings.Save();
             UpdateColorUi();
             ApplyTheme();
             if (_applyPanel != null) _applyPanel();
-            if (takeOverChanged && _applyTakeOver != null) _applyTakeOver();
-            if (takeOverChanged && _applyPolicy != null) _applyPolicy();
             _backdrop.Apply(_settings, _root);
+        }
+
+        // Takeover/autostart are policy-only; re-applying material/theme here made
+        // the settings window flicker on every toggle.
+        private void CommitPolicy()
+        {
+            _settings.Save();
+            if (_applyTakeOver != null) _applyTakeOver();
+            if (_applyPolicy != null) _applyPolicy();
         }
 
         private void ApplyTheme()

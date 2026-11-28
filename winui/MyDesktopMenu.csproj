@@ -19,15 +19,16 @@
     <EnableDefaultPageItems>false</EnableDefaultPageItems>
     <UseWinUI>true</UseWinUI>
     <DefineConstants>DISABLE_XAML_GENERATED_MAIN</DefineConstants>
-    <AssemblyVersion>1.7.0.0</AssemblyVersion>
-    <FileVersion>1.7.0.0</FileVersion>
-    <Version>1.7.0</Version>
+    <AssemblyVersion>1.7.1.0</AssemblyVersion>
+    <FileVersion>1.7.1.0</FileVersion>
+    <Version>1.7.1</Version>
     <Product>MyDesktopMenu</Product>
     <AssemblyTitle>MyDesktopMenu</AssemblyTitle>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="_scratch/**" />
     <None Remove="_scratch/**" />
+    <Content Include="..\assets\app.ico" Link="app.ico" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.*" />
     <PackageReference Include="System.Drawing.Common" Version="8.0.*" />

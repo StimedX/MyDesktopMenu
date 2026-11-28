@@ -20,6 +20,18 @@ namespace DesktopOrganizer
             return null;
         }
 
+        // The taskbar caches running-app icons per AUMID for the whole Explorer
+        // session; an explicit window icon makes it pick up the current one.
+        public static void ApplyToWindow(Microsoft.UI.Windowing.AppWindow window, AppSettings settings)
+        {
+            try
+            {
+                string p = ResolvePath(settings) ?? Path.Combine(AppContext.BaseDirectory, "app.ico");
+                if (File.Exists(p)) window.SetIcon(p);
+            }
+            catch { }
+        }
+
         public static void Import(string sourcePath)
         {
             string dst = CustomIcoPath;

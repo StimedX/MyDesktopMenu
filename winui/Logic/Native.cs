@@ -148,6 +148,27 @@ namespace DesktopOrganizer
             int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
             SetWindowLong(hwnd, GWL_EXSTYLE, ex | WS_EX_TOOLWINDOW);
         }
+
+        [DllImport("user32.dll")]
+        public static extern bool IsWindowEnabled(IntPtr hwnd);
+
+        // Shell verbs (properties/rename/…) spawn native dialogs on our thread; like
+        // Explorer's own dialogs they are auxiliary UI, not app windows to group under
+        // the launcher button.
+        public static void HideShellDialogsFromTaskbar()
+        {
+            uint pid = GetCurrentProcessId();
+            EnumWindows(delegate(IntPtr h, IntPtr l)
+            {
+                uint p;
+                GetWindowThreadProcessIdOut(h, out p);
+                if (p != pid) return true;
+                var sb = new System.Text.StringBuilder(256);
+                GetClassName(h, sb, 256);
+                if (sb.ToString() == "#32770") HideFromTaskbar(h);
+                return true;
+            }, IntPtr.Zero);
+        }
         public const int WS_EX_NOACTIVATE = 0x08000000;
         public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
         public const uint SWP_NOSIZE = 0x0001;

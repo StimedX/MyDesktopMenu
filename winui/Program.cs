@@ -212,6 +212,7 @@ namespace MyDesktopMenu
         {
             string p = AppIcon.ResolvePath(_settings);
             if (_tray != null) _tray.SetIcon(p);
+            if (_panel != null) AppIcon.ApplyToWindow(_panel.AppWindow, _settings);
             TaskbarPin.EnsureStartShortcut(_exePath, p);
             Native.SHChangeNotify(Native.SHCNE_ASSOCCHANGED, Native.SHCNF_IDLIST, IntPtr.Zero, IntPtr.Zero);
         }

@@ -16,7 +16,7 @@ namespace DesktopOrganizer
 
         private const int GWL_WNDPROC = -4;
 
-        public static void Show(IntPtr owner, string path, Action finished)
+        public static void Show(IntPtr owner, string path, Action finished, Action rename = null)
         {
             IShellFolder folder = null;
             IntPtr pidl = IntPtr.Zero;
@@ -57,8 +57,34 @@ namespace DesktopOrganizer
                 hMenu = CreatePopupMenu();
                 if (hMenu == IntPtr.Zero) return;
                 const uint first = 1;
-                hr = ctx.QueryContextMenu(hMenu, 0, first, 0x7FFF, 0);
+                // CMF_CANRENAME: the shell only emits the Rename command when asked.
+                hr = ctx.QueryContextMenu(hMenu, 0, first, 0x7FFF, path != null ? 0x10u : 0u);
                 if (hr < 0) return;
+
+                // The shell's rename verb is a no-op outside Explorer's own view, so
+                // locate its command id (language-independent) and route it to the
+                // panel's rename dialog instead of InvokeCommand.
+                uint renameId = 0;
+                if (rename != null)
+                {
+                    int n = GetMenuItemCount(hMenu);
+                    for (int i = 0; i < n; i++)
+                    {
+                        uint id = GetMenuItemID(hMenu, i);
+                        if (id < first || id == 0xFFFFFFFF) continue;
+                        var vb = new System.Text.StringBuilder(64);
+                        bool isRename = ctx.GetCommandString(id - first, 0, IntPtr.Zero, vb, (uint)vb.Capacity) == 0
+                            && vb.ToString() == "rename";
+                        if (!isRename)
+                        {
+                            var lb = new System.Text.StringBuilder(256);
+                            GetMenuString(hMenu, id, lb, lb.Capacity, MF_BYCOMMAND);
+                            string t = lb.ToString().Replace("&", "");
+                            isRename = t.StartsWith("重命名") || t.StartsWith("Rename");
+                        }
+                        if (isRename) { renameId = id; break; }
+                    }
+                }
 
                 var ctx2 = ctxObj as IContextMenu2;
                 var ctx3 = ctxObj as IContextMenu3;
@@ -88,12 +114,20 @@ namespace DesktopOrganizer
                 uint cmd = TrackPopupMenuEx(hMenu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, owner, IntPtr.Zero);
                 if (cmd >= first)
                 {
-                    var info = new CMINVOKECOMMANDINFO();
-                    info.cbSize = Marshal.SizeOf(info);
-                    info.hwnd = owner;
-                    info.lpVerb = (IntPtr)(cmd - first);
-                    info.nShow = SW_SHOWNORMAL;
-                    ctx.InvokeCommand(ref info);
+                    if (renameId != 0 && cmd == renameId)
+                    {
+                        rename();
+                    }
+                    else
+                    {
+                        var info = new CMINVOKECOMMANDINFO();
+                        info.cbSize = Marshal.SizeOf(info);
+                        info.hwnd = owner;
+                        info.lpVerb = (IntPtr)(cmd - first);
+                        info.nShow = SW_SHOWNORMAL;
+                        ctx.InvokeCommand(ref info);
+                        Native.HideShellDialogsFromTaskbar();
+                    }
                 }
             }
             catch { }
@@ -204,6 +238,7 @@ namespace DesktopOrganizer
         }
 
         private const uint MF_BYPOSITION = 0x400;
+        private const uint MF_BYCOMMAND = 0x0;
         private const uint MF_SEPARATOR = 0x800;
         private const uint MIM_BITMAP = 0x80;
 
@@ -311,7 +346,7 @@ namespace DesktopOrganizer
         {
             [PreserveSig] int QueryContextMenu(IntPtr hMenu, uint indexMenu, uint idCmdFirst, uint idCmdLast, uint uFlags);
             [PreserveSig] int InvokeCommand(ref CMINVOKECOMMANDINFO pici);
-            [PreserveSig] int GetCommandString(uint idCmd, uint uType, IntPtr pReserved, IntPtr pszName, uint cchMax);
+            [PreserveSig] int GetCommandString(uint idCmd, uint uType, IntPtr pReserved, System.Text.StringBuilder pszName, uint cchMax);
         }
 
         [ComImport, Guid("000214F4-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

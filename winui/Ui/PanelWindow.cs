@@ -105,6 +105,7 @@ namespace MyDesktopMenu.Ui
             };
             _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
             Native.HideFromTaskbar(_hwnd);
+            AppIcon.ApplyToWindow(this.AppWindow, _settings);
             Title = "MyDesktopMenu";
             this.AppWindow.IsShownInSwitchers = false;
             this.AppWindow.TitleBar.ExtendsContentIntoTitleBar = true;
@@ -149,12 +150,13 @@ namespace MyDesktopMenu.Ui
                 if (e.WindowActivationState == WindowActivationState.Deactivated && _shown && !_hiding)
                 {
                     if (_suppressDeactivateHide) { _suppressDeactivateHide = false; return; }
-                    // Shell delete/progress dialogs belong to our own process; their
-                    // activation must not collapse the panel.
+                    // Modal shell dialogs (delete/progress) disable their owner and keep
+                    // the panel; modeless shell windows (properties) are independent app
+                    // windows and must dismiss it like any outside activation.
                     IntPtr fg = Native.GetForegroundWindow();
                     uint fpid;
                     Native.GetWindowThreadProcessIdOut(fg, out fpid);
-                    if (fpid == Native.GetCurrentProcessId()) return;
+                    if (fpid == Native.GetCurrentProcessId() && !Native.IsWindowEnabled(_hwnd)) return;
                     // An outside click that deactivates us must dismiss menus too,
                     // otherwise the flyout and panel stay pinned on top.
                     CloseOpenPopups();
@@ -524,7 +526,8 @@ namespace MyDesktopMenu.Ui
         private void ShowShellMenu(string path)
         {
             if (_hwnd == IntPtr.Zero) return;
-            ShellMenu.Show(_hwnd, path, delegate { ScheduleRefresh(); });
+            ShellMenu.Show(_hwnd, path, delegate { ScheduleRefresh(); },
+                delegate { if (_hoverItem != null) RenameDialog(_hoverItem); });
         }
 
         private void OpenItem(DesktopItem item)
@@ -760,16 +763,17 @@ namespace MyDesktopMenu.Ui
                     }
                     if (exempt)
                         return Native.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
-                    Native.RECT r;
-                    Native.GetWindowRect(_hwnd, out r);
-                    if (info.pt.x < r.Left || info.pt.x > r.Right || info.pt.y < r.Top || info.pt.y > r.Bottom)
+                    // Dismiss based on the window actually under the cursor, not the
+                    // panel rect: a foreign/modeless window covering the panel (e.g. a
+                    // file's properties sheet) is still "outside".
+                    IntPtr underWnd = Native.WindowFromPoint(info.pt);
+                    if (underWnd != _hwnd)
                     {
-                        // Clicks landing on our own dialogs (shell delete UI etc.)
-                        // are not outside-click dismissal.
-                        IntPtr under = Native.WindowFromPoint(info.pt);
                         uint upid;
-                        Native.GetWindowThreadProcessIdOut(under, out upid);
-                        if (upid != Native.GetCurrentProcessId())
+                        Native.GetWindowThreadProcessIdOut(underWnd, out upid);
+                        // Own-process windows are exempt only while a modal shell dialog
+                        // disables us; modeless ones (properties) count as outside.
+                        if (upid != Native.GetCurrentProcessId() || Native.IsWindowEnabled(_hwnd))
                             _dq.TryEnqueue(delegate { HidePanel(); });
                     }
                 }
