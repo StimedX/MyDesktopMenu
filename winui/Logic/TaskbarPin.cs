@@ -19,7 +19,7 @@ namespace DesktopOrganizer
         }
 
         // A Start app-list entry carrying the same AUMID is mandatory for TaskbarManager pinning.
-        public static void EnsureStartShortcut(string exePath)
+        public static void EnsureStartShortcut(string exePath, string iconPath = null)
         {
             try
             {
@@ -31,7 +31,7 @@ namespace DesktopOrganizer
                     link.SetPath(exePath);
                     link.SetArguments("--toggle");
                     link.SetDescription("MyDesktopMenu");
-                    link.SetIconLocation(exePath, 0);
+                    link.SetIconLocation(string.IsNullOrEmpty(iconPath) ? exePath : iconPath, 0);
                     var store = (IPropertyStore)link;
                     var key = PkeyAppUserModelId;
                     var pv = PropVariant.FromString(Aumid);

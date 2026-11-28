@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="512" height="512" viewBox="0 0 512 512" role="img"
+     aria-label="A desktop panel with organised tiles, one slot free, and a single moulded piece that is both the upward arrow and the desk base">
+  <title>MyDesktopMenu — Desktop Panel Icon (single panel, arrow stand)</title>
+  <desc>Keeps the reference skeleton: landscape squircle frame, open bottom centre, upward arrow.
+        Nothing stacked behind the panel — one silhouette only, depth from light alone.
+        The arrow and the desk base are one continuous outline: head, barbs, shaft and base plate
+        flow into each other through small fillets, so it reads as a single moulded stand.
+        The barbs stay inside the frame opening (x 201..311) so the arrow passes through it.
+        Other desktop cues: recessed screen surface, 3x2 grid of organised tiles with one free slot.</desc>
+
+  <defs>
+    <!-- screen surface: the frame's inner boundary, x 120..392, y 140..300 -->
+    <path id="screen" d="M154 140 H358 C379.1 140 392 152.9 392 174 V266 C392 287.1 379.1 300 358 300 H154 C132.9 300 120 287.1 120 266 V174 C120 152.9 132.9 140 154 140 Z"/>
+    <!-- frame: outer x 76..436, y 96..352, reach 78, wall 44, bottom edge opened at x 201..311 -->
+    <path id="ring" d="M154 96 H358 C406.4 96 436 125.6 436 174 V274 C436 322.4 406.4 352 358 352 H322 Q311 352 311 341 V311 Q311 300 322 300 H358 C379.1 300 392 287.1 392 266 V174 C392 152.9 379.1 140 358 140 H154 C132.9 140 120 152.9 120 174 V266 C120 287.1 132.9 300 154 300 H190 Q201 300 201 311 V341 Q201 352 190 352 H154 C105.6 352 76 322.4 76 274 V174 C76 125.6 105.6 96 154 96 Z"/>
+    <!-- arrow + base as one piece: apex 256,268; head x 206..306 at y 348 (frame opening is 201..311,
+         5px clearance); shaft x 235..277 down to the bar top y 404; bar x 164..348, y 404..440, caps r 18;
+         shaft-to-bar fillets r 10, barb tips r 5, barb-to-shaft notches r 5 -->
+    <path id="stand" d="M246.5 283.3 Q256 268 265.5 283.3 L303.4 343.8 Q306 348 301 348 L282 348 Q277 348 277 353 L277 394 Q277 404 287 404 L330 404 A18 18 0 0 1 330 440 L182 440 A18 18 0 0 1 182 404 L225 404 Q235 404 235 394 L235 353 Q235 348 230 348 L211 348 Q206 348 208.6 343.8 L246.5 283.3 Z"/>
+
+    <clipPath id="cScreen"><path d="M154 140 H358 C379.1 140 392 152.9 392 174 V266 C392 287.1 379.1 300 358 300 H154 C132.9 300 120 287.1 120 266 V174 C120 152.9 132.9 140 154 140 Z"/></clipPath>
+    <clipPath id="cStand"><path d="M246.5 283.3 Q256 268 265.5 283.3 L303.4 343.8 Q306 348 301 348 L282 348 Q277 348 277 353 L277 394 Q277 404 287 404 L330 404 A18 18 0 0 1 330 440 L182 440 A18 18 0 0 1 182 404 L225 404 Q235 404 235 394 L235 353 Q235 348 230 348 L211 348 Q206 348 208.6 343.8 L246.5 283.3 Z"/></clipPath>
+
+    <linearGradient id="gScreen" gradientUnits="userSpaceOnUse" x1="256" y1="136" x2="256" y2="304">
+      <stop offset="0" stop-color="#0B316F"/>
+      <stop offset="1" stop-color="#155099"/>
+    </linearGradient>
+    <linearGradient id="gRing" gradientUnits="userSpaceOnUse" x1="100" y1="90" x2="410" y2="360">
+      <stop offset="0" stop-color="#7FBAF9"/>
+      <stop offset="0.28" stop-color="#3D8BF2"/>
+      <stop offset="0.62" stop-color="#1F6FEB"/>
+      <stop offset="1" stop-color="#12519C"/>
+    </linearGradient>
+    <!-- per-tile ramp (objectBoundingBox): every chip gets the same light-to-dark sweep,
+         so the grid reads as one system instead of six differently shaded objects -->
+    <linearGradient id="gTile" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#A6DCFD"/>
+      <stop offset="1" stop-color="#4C93EF"/>
+    </linearGradient>
+    <!-- one ramp across the whole arrow: brightest at the tip, deepest in the base -->
+    <linearGradient id="gStand" gradientUnits="userSpaceOnUse" x1="206" y1="266" x2="306" y2="446">
+      <stop offset="0" stop-color="#C4E6FE"/>
+      <stop offset="0.3" stop-color="#82CBFA"/>
+      <stop offset="0.66" stop-color="#4AA2EE"/>
+      <stop offset="1" stop-color="#1A5CB8"/>
+    </linearGradient>
+
+    <filter id="fAO" x="-30%" y="-30%" width="170%" height="175%">
+      <feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#020F22" flood-opacity="0.4"/>
+    </filter>
+    <filter id="fBlur" x="-35%" y="-35%" width="170%" height="170%"><feGaussianBlur stdDeviation="8"/></filter>
+  </defs>
+
+  <!-- fit: solid glyph x 76..436, y 96..440, centre 256,268; no echo panel, so the glyph can grow -->
+  <g transform="translate(256 256) scale(1.06) translate(-256 -268)">
+
+    <!-- recessed screen surface -->
+    <use xlink:href="#screen" href="#screen" fill="url(#gScreen)"/>
+    <g clip-path="url(#cScreen)">
+      <use xlink:href="#screen" href="#screen" fill="none" stroke="#031326" stroke-width="14" opacity="0.32" filter="url(#fBlur)"/>
+    </g>
+
+    <!-- the one and only panel -->
+    <use xlink:href="#ring" href="#ring" fill="url(#gRing)" filter="url(#fAO)"/>
+
+    <!-- organised tiles, bottom-centre slot left free; no per-tile shadow, contrast does the work -->
+    <g fill="url(#gTile)">
+      <rect x="141" y="163" width="62" height="46" rx="14"/>
+      <rect x="225" y="163" width="62" height="46" rx="14"/>
+      <rect x="309" y="163" width="62" height="46" rx="14"/>
+      <rect x="141" y="231" width="62" height="46" rx="14"/>
+      <rect x="309" y="231" width="62" height="46" rx="14"/>
+      <rect x="225" y="231" width="62" height="46" rx="14" fill="#031326" opacity="0.38"/>
+    </g>
+
+    <!-- arrow and desk base, one piece, one shadow -->
+    <use xlink:href="#stand" href="#stand" fill="url(#gStand)" filter="url(#fAO)"/>
+    <g clip-path="url(#cStand)" opacity="0.22">
+      <path d="M242 294 L216 340" stroke="#FFFFFF" stroke-width="18" filter="url(#fBlur)"/>
+    </g>
+
+  </g>
+</svg>

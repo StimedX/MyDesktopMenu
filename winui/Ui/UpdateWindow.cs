@@ -70,6 +70,7 @@ namespace MyDesktopMenu.Ui
             stack.Children.Add(_buttons);
 
             _backdrop.Apply(settings, _root);
+            _root.Loaded += delegate { FitHeight(); };
             BeginCheck();
             Activate();
         }
@@ -83,13 +84,18 @@ namespace MyDesktopMenu.Ui
         // Grow with the release notes instead of clipping them at a fixed height.
         private void FitHeight()
         {
+            // Measure is in DIPs but AppWindow.Resize takes physical pixels; without
+            // scaling by the window DPI the content is clipped at >100% display scale.
+            double s = Native.GetDpiForWindow(_hwnd) / 96.0;
+            if (s <= 0) s = 1.0;
             _root.Measure(new Windows.Foundation.Size(460, double.PositiveInfinity));
-            int h = (int)Math.Ceiling(_root.DesiredSize.Height) + 2;
+            int w = (int)Math.Ceiling(460 * s);
+            int h = (int)Math.Ceiling(_root.DesiredSize.Height * s) + 2;
             var da = DisplayArea.GetFromWindowId(this.AppWindow.Id, DisplayAreaFallback.Primary);
             var wa = da.WorkArea;
             h = Math.Min(h, wa.Height - 24);
-            this.AppWindow.Resize(new Windows.Graphics.SizeInt32(460, h));
-            this.AppWindow.Move(new Windows.Graphics.PointInt32(wa.X + (wa.Width - 460) / 2, wa.Y + (wa.Height - h) / 2));
+            this.AppWindow.Resize(new Windows.Graphics.SizeInt32(w, h));
+            this.AppWindow.Move(new Windows.Graphics.PointInt32(wa.X + (wa.Width - w) / 2, wa.Y + (wa.Height - h) / 2));
         }
 
         public void Recheck()

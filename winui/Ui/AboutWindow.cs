@@ -44,7 +44,7 @@ namespace MyDesktopMenu.Ui
             stack.Children.Add(new TextBlock { Text = "MyDesktopMenu", FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = fg });
             stack.Children.Add(new TextBlock
             {
-                Text = "版本 v" + System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(),
+                Text = "版本 v" + System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3),
                 FontSize = 12,
                 Foreground = fgSoft,
                 Margin = new Thickness(0, 4, 0, 0)
@@ -53,7 +53,7 @@ namespace MyDesktopMenu.Ui
             {
                 Text = "Win11 桌面收纳工具：任务栏启动按钮 + 开始菜单式面板接管桌面图标。" +
                        "面板内提供与桌面一致的原生右键菜单、新建子菜单、缩略图与快捷方式角标，" +
-                       "支持手动拖拽排序、搜索过滤与多视图尺寸；设置可调面板大小、材质与颜色。" +
+                       "支持手动拖拽排序、搜索过滤与多视图尺寸；设置可调面板大小、材质、颜色与应用图标。" +
                        "更新通过 GitHub Releases 静默覆盖升级。",
                 FontSize = 13,
                 Foreground = fg,
@@ -76,6 +76,8 @@ namespace MyDesktopMenu.Ui
 
             _root.BorderBrush = line;
             _backdrop.Apply(settings, _root);
+            // Pre-load Measure underestimates templated controls (buttons); re-fit once loaded.
+            _root.Loaded += delegate { FitHeight(); };
             FitHeight();
             Activate();
         }
@@ -90,13 +92,18 @@ namespace MyDesktopMenu.Ui
 
         private void FitHeight()
         {
+            // Measure is in DIPs but AppWindow.Resize takes physical pixels; without
+            // scaling by the window DPI the content is clipped at >100% display scale.
+            double s = Native.GetDpiForWindow(_hwnd) / 96.0;
+            if (s <= 0) s = 1.0;
             _root.Measure(new Windows.Foundation.Size(460, double.PositiveInfinity));
-            int h = (int)Math.Ceiling(_root.DesiredSize.Height) + 2;
+            int w = (int)Math.Ceiling(460 * s);
+            int h = (int)Math.Ceiling(_root.DesiredSize.Height * s) + 2;
             var da = DisplayArea.GetFromWindowId(this.AppWindow.Id, DisplayAreaFallback.Primary);
             var wa = da.WorkArea;
             h = Math.Min(h, wa.Height - 24);
-            this.AppWindow.Resize(new Windows.Graphics.SizeInt32(460, h));
-            this.AppWindow.Move(new Windows.Graphics.PointInt32(wa.X + (wa.Width - 460) / 2, wa.Y + (wa.Height - h) / 2));
+            this.AppWindow.Resize(new Windows.Graphics.SizeInt32(w, h));
+            this.AppWindow.Move(new Windows.Graphics.PointInt32(wa.X + (wa.Width - w) / 2, wa.Y + (wa.Height - h) / 2));
         }
     }
 }

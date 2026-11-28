@@ -109,7 +109,7 @@ namespace MyDesktopMenu
             _panel.OpenSettings = ShowSettings;
             _panel.PanelHidden = TrimMemory;
 
-            TaskbarPin.EnsureStartShortcut(_exePath);
+            TaskbarPin.EnsureStartShortcut(_exePath, AppIcon.ResolvePath(_settings));
 
             SetupTray();
             SetupIpc();
@@ -152,7 +152,7 @@ namespace MyDesktopMenu
 
         private void SetupTray()
         {
-            _tray = new TrayIcon();
+            _tray = new TrayIcon(AppIcon.ResolvePath(_settings));
             _tray.OpenPanel = delegate { if (_panel != null) _panel.ShowPanel(); };
             _tray.OpenSettings = ShowSettings;
             _tray.OpenAbout = ShowAbout;
@@ -192,7 +192,8 @@ namespace MyDesktopMenu
                 delegate { _panel.ApplySettings(); },
                 ApplyTakeOver,
                 ApplyPolicy,
-                CheckUpdate);
+                CheckUpdate,
+                ApplyIcon);
             _settingsWindow.Dismissed = delegate { _settings.Save(); TrimMemory(); };
         }
 
@@ -205,6 +206,14 @@ namespace MyDesktopMenu
         private void ApplyPolicy()
         {
             SystemIntegration.ApplyPolicy(_settings, _exePath);
+        }
+
+        private void ApplyIcon()
+        {
+            string p = AppIcon.ResolvePath(_settings);
+            if (_tray != null) _tray.SetIcon(p);
+            TaskbarPin.EnsureStartShortcut(_exePath, p);
+            Native.SHChangeNotify(Native.SHCNE_ASSOCCHANGED, Native.SHCNF_IDLIST, IntPtr.Zero, IntPtr.Zero);
         }
 
         private void CheckUpdate()

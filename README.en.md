@@ -36,7 +36,7 @@ Desktop files are never moved or copied: takeover only hides the desktop icon vi
 - **Native shell context menus**: per-file menus match the desktop item-for-item (Open with / Cut / Copy / Delete / Properties …); background menu offers View / Sort / Refresh / Paste / New.
 - **Desktop-sourced New submenu**: includes Office/WPS registered entries; created files and naming rules (`New <type name>`, `(2)` collision suffix) match Explorer.
 - **Drag-to-reorder**: live drag ghost; drop intent by halves — left half inserts before the target, right half after; order persisted.
-- **Settings panel**: draggable title strip, centered on open; panel size/material/color/opacity/preview toggles; taskbar pinning; update check.
+- **Settings panel**: draggable title strip, centered on open; native Win11 toggle switches; panel size/material/color/opacity/preview toggles; taskbar pinning; custom app icon (ico/png/jpg/bmp, one-click restore to default); update check.
 - **Silent updates**: GitHub Releases channel; downloads and installs over the previous install directory, then relaunches.
 - **About window**: tray menu entry with version and project info.
 

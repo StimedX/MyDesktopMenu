@@ -17,7 +17,7 @@ namespace DesktopOrganizer
         private DispatcherQueue _dq;
         private bool _added;
 
-        public TrayIcon()
+        public TrayIcon(string customIcoPath = null)
         {
             _dq = DispatcherQueue.GetForCurrentThread();
             _wndProc = WndProc;
@@ -31,8 +31,7 @@ namespace DesktopOrganizer
             _hwnd = Native.CreateWindowEx(0, "MdmTrayMessage", "", 0, 0, 0, 0, 0,
                 new IntPtr(-3), IntPtr.Zero, wc.hInstance, IntPtr.Zero);
 
-            ushort idx = 0;
-            _hIcon = Native.ExtractAssociatedIcon(IntPtr.Zero, Environment.ProcessPath, ref idx);
+            _hIcon = LoadIcon(customIcoPath);
             var nid = new Native.NOTIFYICONDATA
             {
                 cbSize = Marshal.SizeOf(typeof(Native.NOTIFYICONDATA)),
@@ -44,6 +43,40 @@ namespace DesktopOrganizer
                 szTip = "MyDesktopMenu"
             };
             _added = Native.Shell_NotifyIcon(Native.NIM_ADD, ref nid);
+        }
+
+        private static IntPtr LoadIcon(string customIcoPath)
+        {
+            if (!string.IsNullOrEmpty(customIcoPath))
+            {
+                IntPtr h = Native.LoadImage(IntPtr.Zero, customIcoPath, Native.IMAGE_ICON, 0, 0, Native.LR_LOADFROMFILE | Native.LR_DEFAULTSIZE);
+                if (h != IntPtr.Zero) return h;
+            }
+            ushort idx = 0;
+            return Native.ExtractAssociatedIcon(IntPtr.Zero, Environment.ProcessPath, ref idx);
+        }
+
+        public void SetIcon(string customIcoPath)
+        {
+            IntPtr h = LoadIcon(customIcoPath);
+            if (h == IntPtr.Zero) return;
+            var nid = new Native.NOTIFYICONDATA
+            {
+                cbSize = Marshal.SizeOf(typeof(Native.NOTIFYICONDATA)),
+                hWnd = _hwnd,
+                uID = 1,
+                uFlags = Native.NIF_ICON,
+                hIcon = h
+            };
+            if (Native.Shell_NotifyIcon(Native.NIM_MODIFY, ref nid))
+            {
+                if (_hIcon != IntPtr.Zero) Native.DestroyIcon(_hIcon);
+                _hIcon = h;
+            }
+            else
+            {
+                Native.DestroyIcon(h);
+            }
         }
 
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam)

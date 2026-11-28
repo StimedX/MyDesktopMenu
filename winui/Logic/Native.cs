@@ -25,6 +25,71 @@ namespace DesktopOrganizer
         [DllImport("user32.dll")]
         public static extern bool DestroyIcon(IntPtr hIcon);
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern IntPtr LoadImage(IntPtr inst, string name, uint type, int cx, int cy, uint flags);
+
+        public const uint IMAGE_ICON = 1;
+        public const uint LR_LOADFROMFILE = 0x10;
+        public const uint LR_DEFAULTSIZE = 0x40;
+
+        [DllImport("user32.dll")]
+        public static extern uint GetDpiForWindow(IntPtr hwnd);
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        public struct OPENFILENAME
+        {
+            public int lStructSize;
+            public IntPtr hwndOwner;
+            public IntPtr hInstance;
+            public string lpstrFilter;
+            public string lpstrCustomFilter;
+            public int nMaxCustFilter;
+            public int nFilterIndex;
+            public string lpstrFile;
+            public int nMaxFile;
+            public string lpstrFileTitle;
+            public int nMaxFileTitle;
+            public string lpstrInitialDir;
+            public string lpstrTitle;
+            public int Flags;
+            public short nFileOffset;
+            public short nFileExtension;
+            public string lpstrDefExt;
+            public IntPtr lCustData;
+            public IntPtr lpfnHook;
+            public string lpTemplateName;
+            public IntPtr pvReserved;
+            public int dwReserved;
+            public int FlagsEx;
+        }
+
+        [DllImport("comdlg32.dll", CharSet = CharSet.Unicode)]
+        public static extern bool GetOpenFileName(ref OPENFILENAME ofn);
+
+        public static string PickIconFile(IntPtr owner)
+        {
+            var ofn = new OPENFILENAME
+            {
+                hwndOwner = owner,
+                lpstrFilter = "图标与图片\0*.ico;*.png;*.jpg;*.jpeg;*.bmp\0所有文件\0*.*\0",
+                lpstrFile = new string('\0', 512),
+                nMaxFile = 512,
+                lpstrTitle = "选择应用图标",
+                Flags = 0x1000 | 0x800 | 0x8
+            };
+            ofn.lStructSize = Marshal.SizeOf(typeof(OPENFILENAME));
+            if (!GetOpenFileName(ref ofn)) return null;
+            string s = ofn.lpstrFile;
+            int z = s.IndexOf('\0');
+            return z >= 0 ? s.Substring(0, z) : s;
+        }
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        public static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
+
+        public const int SHCNE_ASSOCCHANGED = 0x08000000;
+        public const uint SHCNF_IDLIST = 0;
+
         [DllImport("gdi32.dll")]
         public static extern bool DeleteObject(IntPtr hObject);
 
@@ -361,6 +426,7 @@ namespace DesktopOrganizer
         public static extern bool Shell_NotifyIcon(uint msg, ref NOTIFYICONDATA data);
 
         public const uint NIM_ADD = 0;
+        public const uint NIM_MODIFY = 1;
         public const uint NIM_DELETE = 2;
         public const uint NIF_MESSAGE = 1;
         public const uint NIF_ICON = 2;

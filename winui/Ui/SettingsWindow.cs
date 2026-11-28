@@ -16,6 +16,7 @@ namespace MyDesktopMenu.Ui
         private readonly Action _applyTakeOver;
         private readonly Action _applyPolicy;
         private readonly Action _checkUpdate;
+        private readonly Action _applyIcon;
         private Border _root;
         private SolidColorBrush _fg;
         private SolidColorBrush _fgSoft;
@@ -26,8 +27,8 @@ namespace MyDesktopMenu.Ui
         private Slider _rSlider;
         private Slider _gSlider;
         private Slider _bSlider;
-        private CheckBox _takeOver;
-        private CheckBox _autoStart;
+        private ToggleSwitch _takeOver;
+        private ToggleSwitch _autoStart;
         private ComboBox _materialCombo;
         private ComboBox _colorModeCombo;
         private ComboBox _previewCombo;
@@ -42,6 +43,8 @@ namespace MyDesktopMenu.Ui
         private TextBlock _hexVal;
         private Button _pinBtn;
         private TextBlock _pinStatus;
+        private Button _iconResetBtn;
+        private TextBlock _iconStatus;
         private bool _loading = true;
         private bool _dragging;
         private Native.POINT _dragStart;
@@ -52,13 +55,14 @@ namespace MyDesktopMenu.Ui
 
         public Action Dismissed;
 
-        public SettingsWindow(AppSettings settings, Action applyPanel, Action applyTakeOver, Action applyPolicy, Action checkUpdate)
+        public SettingsWindow(AppSettings settings, Action applyPanel, Action applyTakeOver, Action applyPolicy, Action checkUpdate, Action applyIcon)
         {
             _settings = settings;
             _applyPanel = applyPanel;
             _applyTakeOver = applyTakeOver;
             _applyPolicy = applyPolicy;
             _checkUpdate = checkUpdate;
+            _applyIcon = applyIcon;
             Title = "MyDesktopMenu · 设置";
             IntPtr hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
             _hwnd = hwnd;
@@ -145,14 +149,12 @@ namespace MyDesktopMenu.Ui
             layout.Children.Add(scroll);
 
             body.Children.Add(SectionLabel("接管与启动"));
-            _takeOver = new CheckBox { Content = "接管桌面（隐藏桌面图标，文件收纳进面板）", FontSize = 13, Margin = new Thickness(0, 4, 0, 6) };
-            _takeOver.Checked += delegate { if (!_loading) { _settings.TakeOver = true; _settings.FirstRunDone = true; Commit(true); } };
-            _takeOver.Unchecked += delegate { if (!_loading) { _settings.TakeOver = false; _settings.FirstRunDone = true; Commit(true); } };
-            body.Children.Add(_takeOver);
-            _autoStart = new CheckBox { Content = "开机自启动（登录进入桌面时即已接管）", FontSize = 13, Margin = new Thickness(0, 0, 0, 4) };
-            _autoStart.Checked += delegate { if (!_loading) { _settings.AutoStart = true; Commit(true); } };
-            _autoStart.Unchecked += delegate { if (!_loading) { _settings.AutoStart = false; Commit(true); } };
-            body.Children.Add(_autoStart);
+            _takeOver = MakeToggle();
+            _takeOver.Toggled += delegate { if (!_loading) { _settings.TakeOver = _takeOver.IsOn; _settings.FirstRunDone = true; Commit(true); } };
+            body.Children.Add(CardRow("接管桌面", "隐藏桌面图标，文件收纳进面板", _takeOver));
+            _autoStart = MakeToggle();
+            _autoStart.Toggled += delegate { if (!_loading) { _settings.AutoStart = _autoStart.IsOn; Commit(true); } };
+            body.Children.Add(CardRow("开机自启动", "登录进入桌面时即已接管", _autoStart));
 
             body.Children.Add(SectionLabel("任务栏"));
             _pinBtn = new Button { Content = "固定到任务栏", FontSize = 13, MinWidth = 120 };
@@ -168,6 +170,43 @@ namespace MyDesktopMenu.Ui
             _texts.Add(_pinStatus);
             body.Children.Add(_pinStatus);
             RefreshPinStatus();
+
+            body.Children.Add(SectionLabel("应用图标"));
+            var iconBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var iconPickBtn = new Button { Content = "选择图标…", FontSize = 13 };
+            iconPickBtn.Click += delegate
+            {
+                string file = Native.PickIconFile(_hwnd);
+                if (file == null) return;
+                try
+                {
+                    AppIcon.Import(file);
+                }
+                catch
+                {
+                    _iconStatus.Text = "导入失败：文件不是有效的图标或图片";
+                    return;
+                }
+                _settings.CustomIcon = true;
+                _settings.Save();
+                if (_applyIcon != null) _applyIcon();
+                UpdateIconUi();
+            };
+            iconBtns.Children.Add(iconPickBtn);
+            _iconResetBtn = new Button { Content = "恢复默认", FontSize = 13, Margin = new Thickness(8, 0, 0, 0) };
+            _iconResetBtn.Click += delegate
+            {
+                _settings.CustomIcon = false;
+                _settings.Save();
+                AppIcon.Reset();
+                if (_applyIcon != null) _applyIcon();
+                UpdateIconUi();
+            };
+            iconBtns.Children.Add(_iconResetBtn);
+            body.Children.Add(CardRow("自定义图标", "应用于托盘与任务栏按钮，支持 ico/png/jpg/bmp", iconBtns));
+            _iconStatus = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+            _texts.Add(_iconStatus);
+            body.Children.Add(_iconStatus);
 
             body.Children.Add(SectionLabel("面板大小"));
             _widthVal = new TextBlock();
@@ -308,6 +347,24 @@ namespace MyDesktopMenu.Ui
             return cb;
         }
 
+        private static ToggleSwitch MakeToggle()
+        {
+            return new ToggleSwitch
+            {
+                OnContent = null,
+                OffContent = null,
+                MinWidth = 0,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+        }
+
+        private void UpdateIconUi()
+        {
+            bool custom = AppIcon.ResolvePath(_settings) != null;
+            _iconStatus.Text = custom ? "当前：自定义图标" : "当前：默认图标";
+            _iconResetBtn.IsEnabled = custom;
+        }
+
         private UIElement CardRow(string title, string desc, FrameworkElement control)
         {
             var row = new Border
@@ -406,13 +463,14 @@ namespace MyDesktopMenu.Ui
             _materialCombo.SelectedIndex = _settings.Material == Native.BACKDROP_MICA ? 1 : 0;
             _colorModeCombo.SelectedIndex = _settings.UseThemeColor ? 0 : 1;
             _previewCombo.SelectedIndex = _settings.Preview ? 0 : 1;
-            _takeOver.IsChecked = _settings.TakeOver;
-            _autoStart.IsChecked = _settings.AutoStart;
+            _takeOver.IsOn = _settings.TakeOver;
+            _autoStart.IsOn = _settings.AutoStart;
             _rSlider.Value = _settings.ColorR;
             _gSlider.Value = _settings.ColorG;
             _bSlider.Value = _settings.ColorB;
             _loading = false;
             UpdateColorUi();
+            UpdateIconUi();
         }
 
         private async void RefreshPinStatus()
