@@ -47,14 +47,14 @@
     </linearGradient>
 
     <filter id="fAO" x="-30%" y="-30%" width="170%" height="175%">
-      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#020F22" flood-opacity="0.4"/>
+      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#020F22" flood-opacity="0.4"/>
     </filter>
     <filter id="fBlur" x="-35%" y="-35%" width="170%" height="170%"><feGaussianBlur stdDeviation="8"/></filter>
   </defs>
 
-  <!-- fit: glyph ~90% of canvas (neighbouring taskbar icons fill ~92%), centred;
-       shadow tail trimmed to stay inside 512 -->
-  <g transform="translate(256 256) scale(1.28) translate(-256 -268)">
+  <!-- fit: glyph ~96% of canvas to match full-bleed neighbour taskbar icons; centred;
+       shadow trimmed to stay inside 512 -->
+  <g transform="translate(256 256) scale(1.36) translate(-256 -268)">
 
     <!-- recessed screen surface -->
     <use xlink:href="#screen" href="#screen" fill="url(#gScreen)"/>

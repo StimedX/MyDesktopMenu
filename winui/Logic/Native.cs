@@ -147,6 +147,10 @@ namespace DesktopOrganizer
         {
             int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
             SetWindowLong(hwnd, GWL_EXSTYLE, ex | WS_EX_TOOLWINDOW);
+            // Force the shell to re-read the ex-style so an already-shown window is
+            // dropped from the taskbar / launcher grouping immediately.
+            SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
         }
 
         [DllImport("user32.dll")]
@@ -165,7 +169,10 @@ namespace DesktopOrganizer
                 if (p != pid) return true;
                 var sb = new System.Text.StringBuilder(256);
                 GetClassName(h, sb, 256);
-                if (sb.ToString() == "#32770") HideFromTaskbar(h);
+                if (sb.ToString() == "#32770")
+                {
+                    HideFromTaskbar(h);
+                }
                 return true;
             }, IntPtr.Zero);
         }

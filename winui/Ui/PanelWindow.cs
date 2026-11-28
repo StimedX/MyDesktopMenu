@@ -150,6 +150,8 @@ namespace MyDesktopMenu.Ui
                 if (e.WindowActivationState == WindowActivationState.Deactivated && _shown && !_hiding)
                 {
                     if (_suppressDeactivateHide) { _suppressDeactivateHide = false; return; }
+                    // A native shell menu / rename dialog is open: keep the panel.
+                    if (_menuOpen) return;
                     // Modal shell dialogs (delete/progress) disable their owner and keep
                     // the panel; modeless shell windows (properties) are independent app
                     // windows and must dismiss it like any outside activation.
@@ -526,8 +528,30 @@ namespace MyDesktopMenu.Ui
         private void ShowShellMenu(string path)
         {
             if (_hwnd == IntPtr.Zero) return;
+            // The native shell menu is modal but not a XAML popup; track it so the
+            // dismiss logic treats the whole right-click gesture as "menu open".
+            SetMenuOpen(true);
             ShellMenu.Show(_hwnd, path, delegate { ScheduleRefresh(); },
                 delegate { if (_hoverItem != null) RenameDialog(_hoverItem); });
+            SetMenuOpen(false);
+            // The selected verb may have activated a foreign/modeless window (properties)
+            // while the menu was still modal; re-check now and shortly after.
+            DismissIfForeignActive();
+            var t = _dq.CreateTimer();
+            t.Interval = TimeSpan.FromMilliseconds(500);
+            t.Tick += delegate { t.Stop(); Native.HideShellDialogsFromTaskbar(); DismissIfForeignActive(); };
+            t.Start();
+        }
+
+        private void DismissIfForeignActive()
+        {
+            if (!_shown || _hiding || _menuOpen) return;
+            IntPtr fg = Native.GetForegroundWindow();
+            if (fg == _hwnd || fg == IntPtr.Zero) return;
+            uint pid;
+            Native.GetWindowThreadProcessIdOut(fg, out pid);
+            if (pid != Native.GetCurrentProcessId() || Native.IsWindowEnabled(_hwnd))
+                HidePanel();
         }
 
         private void OpenItem(DesktopItem item)
@@ -763,6 +787,15 @@ namespace MyDesktopMenu.Ui
                     }
                     if (exempt)
                         return Native.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
+                    // A right-click on the panel opens a context menu; it must never be
+                    // treated as outside-dismissal (immediate or after hover alike).
+                    if (m == Native.WM_RBUTTONDOWN)
+                    {
+                        Native.RECT pr;
+                        Native.GetWindowRect(_hwnd, out pr);
+                        if (info.pt.x >= pr.Left && info.pt.x <= pr.Right && info.pt.y >= pr.Top && info.pt.y <= pr.Bottom)
+                            return Native.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
+                    }
                     // Dismiss based on the window actually under the cursor, not the
                     // panel rect: a foreign/modeless window covering the panel (e.g. a
                     // file's properties sheet) is still "outside".
