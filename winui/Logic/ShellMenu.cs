@@ -65,7 +65,8 @@ namespace DesktopOrganizer
                 // locate its command id (language-independent) and route it to the
                 // panel's rename dialog instead of InvokeCommand.
                 uint renameId = 0;
-                if (rename != null)
+                uint propertiesId = 0;
+                if (rename != null || path != null)
                 {
                     int n = GetMenuItemCount(hMenu);
                     for (int i = 0; i < n; i++)
@@ -73,16 +74,19 @@ namespace DesktopOrganizer
                         uint id = GetMenuItemID(hMenu, i);
                         if (id < first || id == 0xFFFFFFFF) continue;
                         var vb = new System.Text.StringBuilder(64);
-                        bool isRename = ctx.GetCommandString(id - first, 0, IntPtr.Zero, vb, (uint)vb.Capacity) == 0
-                            && vb.ToString() == "rename";
-                        if (!isRename)
+                        if (ctx.GetCommandString(id - first, 0, IntPtr.Zero, vb, (uint)vb.Capacity) == 0)
+                        {
+                            string verb = vb.ToString();
+                            if (rename != null && renameId == 0 && verb == "rename") renameId = id;
+                            if (path != null && propertiesId == 0 && verb == "properties") propertiesId = id;
+                        }
+                        if (renameId == 0 && rename != null)
                         {
                             var lb = new System.Text.StringBuilder(256);
                             GetMenuString(hMenu, id, lb, lb.Capacity, MF_BYCOMMAND);
                             string t = lb.ToString().Replace("&", "");
-                            isRename = t.StartsWith("重命名") || t.StartsWith("Rename");
+                            if (t.StartsWith("重命名") || t.StartsWith("Rename")) renameId = id;
                         }
-                        if (isRename) { renameId = id; break; }
                     }
                 }
 
@@ -118,6 +122,22 @@ namespace DesktopOrganizer
                     {
                         rename();
                     }
+                    else if (propertiesId != 0 && cmd == propertiesId)
+                    {
+                        // Host the sheet in a separate, differently-named executable so
+                        // its taskbar identity differs from the launcher (grouping follows
+                        // the executable), and it looks/behave like a native property sheet.
+                        try
+                        {
+                            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                            {
+                                FileName = PropertiesHost.HostExePath(),
+                                Arguments = "--properties \"" + path + "\"",
+                                UseShellExecute = true
+                            });
+                        }
+                        catch { }
+                    }
                     else
                     {
                         var info = new CMINVOKECOMMANDINFO();
@@ -140,6 +160,47 @@ namespace DesktopOrganizer
                 if (ctxObj != null) Marshal.ReleaseComObject(ctxObj);
                 if (folder != null) Marshal.ReleaseComObject(folder);
                 if (finished != null) finished();
+            }
+        }
+
+        // Open the file property sheet in the CALLING process (used by the transient
+        // --properties host so the sheet carries that process' identity, not the app's).
+        public static void OpenProperties(string path)
+        {
+            IShellFolder folder = null;
+            IntPtr pidl = IntPtr.Zero;
+            object ctxObj = null;
+            try
+            {
+                int hr = SHGetDesktopFolder(out folder);
+                if (hr != 0 || folder == null) return;
+                uint attr = 0;
+                hr = SHParseDisplayName(path, IntPtr.Zero, out pidl, 0, out attr);
+                if (hr != 0 || pidl == IntPtr.Zero) return;
+                Guid sf = typeof(IShellFolder).GUID;
+                IShellFolder parent;
+                IntPtr child;
+                hr = SHBindToParent(pidl, ref sf, out parent, out child);
+                if (hr != 0 || parent == null) return;
+                Guid iid = typeof(IContextMenu).GUID;
+                hr = parent.GetUIObjectOf(IntPtr.Zero, 1, new IntPtr[] { child }, ref iid, IntPtr.Zero, out ctxObj);
+                Marshal.ReleaseComObject(parent);
+                if (hr != 0 || ctxObj == null) return;
+                var ctx = (IContextMenu)ctxObj;
+                var info = new CMINVOKECOMMANDINFO();
+                info.cbSize = Marshal.SizeOf(info);
+                info.hwnd = IntPtr.Zero;
+                info.lpVerb = Marshal.StringToHGlobalAnsi("properties");
+                info.nShow = SW_SHOWNORMAL;
+                ctx.InvokeCommand(ref info);
+                Marshal.FreeHGlobal(info.lpVerb);
+            }
+            catch { }
+            finally
+            {
+                if (pidl != IntPtr.Zero) Marshal.FreeCoTaskMem(pidl);
+                if (ctxObj != null) Marshal.ReleaseComObject(ctxObj);
+                if (folder != null) Marshal.ReleaseComObject(folder);
             }
         }
 

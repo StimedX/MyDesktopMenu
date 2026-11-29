@@ -223,6 +223,35 @@ namespace DesktopOrganizer
         [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")]
         public static extern uint GetWindowThreadProcessIdOut(IntPtr hwnd, out uint pid);
 
+        [DllImport("user32.dll")]
+        public static extern bool IsWindow(IntPtr hwnd);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MSG
+        {
+            public IntPtr hwnd;
+            public uint message;
+            public IntPtr wParam;
+            public IntPtr lParam;
+            public uint time;
+            public POINT pt;
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern bool PeekMessage(out MSG msg, IntPtr hwnd, uint min, uint max, uint remove);
+
+        [DllImport("user32.dll")]
+        public static extern bool TranslateMessage(ref MSG msg);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern IntPtr DispatchMessage(ref MSG msg);
+
+        [DllImport("ole32.dll")]
+        public static extern int CoInitializeEx(IntPtr reserved, uint coinit);
+
+        public const uint PM_REMOVE = 1;
+        public const uint COINIT_APARTMENTTHREADED = 2;
+
         [DllImport("kernel32.dll")]
         public static extern uint GetCurrentThreadId();
 

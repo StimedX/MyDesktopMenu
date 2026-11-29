@@ -18,6 +18,13 @@ namespace MyDesktopMenu
         [STAThread]
         private static void Main(string[] args)
         {
+            // Transient property-sheet host: no AUMID, no single-instance mutex, so the
+            // sheet carries this process' default identity instead of the app's.
+            if (args.Length >= 2 && args[0] == "--properties")
+            {
+                PropertiesHost.Run(args[1]);
+                return;
+            }
             TaskbarPin.SetAumid();
             bool createdNew;
             using (var mutex = new Mutex(true, MutexName, out createdNew))
