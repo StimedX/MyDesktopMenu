@@ -404,7 +404,11 @@ namespace MyDesktopMenu.Ui
             // Rebuilding mid-drag destroys the captured tile and strands the ghost.
             if (_dragItem != null) { _refreshPending = true; return; }
             _all = DesktopManager.GetItems();
-            // New files append to the end of the manual order so they stay last.
+            // Prune stale entries (deleted/renamed-away) so a recreated same-name file
+            // appends last instead of reviving an old middle position; then append new.
+            var present = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var it in _all) present.Add(it.Name);
+            _settings.ManualOrder.RemoveAll(n => !present.Contains(n));
             var known = new System.Collections.Generic.HashSet<string>(_settings.ManualOrder, StringComparer.OrdinalIgnoreCase);
             foreach (var it in _all)
                 if (known.Add(it.Name)) _settings.ManualOrder.Add(it.Name);

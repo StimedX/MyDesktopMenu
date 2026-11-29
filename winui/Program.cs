@@ -133,14 +133,17 @@ namespace MyDesktopMenu
             AppDomain.CurrentDomain.ProcessExit += delegate { if (_restoreOnShutdown) RestoreIcons(); };
 
             if (_settings.AutoStart) SystemIntegration.SetAutoStart(true, _exePath);
-            if (!_settings.FirstRunDone)
+            bool forceGuide = false;
+            foreach (string a in _args) if (string.Equals(a, "--guide", StringComparison.OrdinalIgnoreCase)) forceGuide = true;
+            if (!_settings.FirstRunDone || forceGuide)
             {
-                _consentWindow = new ConsentWindow(_settings, delegate(bool take)
+                _consentWindow = new ConsentWindow(_settings, delegate
                 {
                     _settings.FirstRunDone = true;
-                    _settings.TakeOver = take;
                     _settings.Save();
+                    SystemIntegration.SetAutoStart(_settings.AutoStart, _exePath);
                     ApplyTakeOver();
+                    ApplyPolicy();
                 });
             }
             else

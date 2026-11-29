@@ -21,6 +21,7 @@ namespace MyDesktopMenu.Ui
         private DesktopItem _dragItem;
         private DesktopItem _dragOverItem;
         private bool _dropAfter;
+        private bool _dropToEnd;
         private Point _pressPoint;
         private int _viewSize = 1; // 0 small 1 medium 2 large
         private object _newCtx;
@@ -342,14 +343,37 @@ namespace MyDesktopMenu.Ui
             // Left half of a cell means "before it", right half means "after it",
             // matching where the user visually aims instead of drag direction.
             _dropAfter = _grid.ItemWidth > 0 && (p.X % _grid.ItemWidth) >= _grid.ItemWidth / 2;
+            // Dropping in the empty area below the last row appends to the end.
+            _dropToEnd = false;
+            if (_dragOverItem == null && _grid.Children.Count > 0 && _grid.ItemWidth > 0)
+            {
+                int cols = Math.Max(1, (int)(_grid.ActualWidth / _grid.ItemWidth));
+                int rows = (_grid.Children.Count + cols - 1) / cols;
+                if (p.X >= 0 && p.X <= _grid.ActualWidth && p.Y >= rows * _grid.ItemHeight)
+                    _dropToEnd = true;
+            }
         }
 
         internal bool EndDrag()
         {
             if (_dragItem == null) { _pressItem = null; return false; }
             var drag = _dragItem; var over = _dragOverItem;
-            _pressItem = null; _dragItem = null; _dragOverItem = null;
+            bool toEnd = _dropToEnd;
+            _pressItem = null; _dragItem = null; _dragOverItem = null; _dropToEnd = false;
             DragVisualEnd();
+            var names = new List<string>(_settings.ManualOrder);
+            foreach (var x in _all) if (!names.Contains(x.Name)) names.Add(x.Name);
+            if (toEnd)
+            {
+                names.Remove(drag.Name);
+                names.Add(drag.Name);
+                _settings.ManualOrder = names;
+                _settings.Save();
+                _sortKey = "manual";
+                RebuildGrid();
+                if (_refreshPending) { _refreshPending = false; RefreshItems(); }
+                return true;
+            }
             // Dropping outside any tile cancels the move; appending to the end
             // here used to teleport tiles when the pointer landed in a gap.
             if (over == null || over.Name == drag.Name)
@@ -357,8 +381,6 @@ namespace MyDesktopMenu.Ui
                 if (_refreshPending) { _refreshPending = false; RefreshItems(); }
                 return true;
             }
-            var names = new List<string>(_settings.ManualOrder);
-            foreach (var x in _all) if (!names.Contains(x.Name)) names.Add(x.Name);
             int di = names.IndexOf(drag.Name);
             int oi = names.IndexOf(over.Name);
             names.Remove(drag.Name);

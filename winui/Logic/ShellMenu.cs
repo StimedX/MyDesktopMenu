@@ -66,6 +66,7 @@ namespace DesktopOrganizer
                 // panel's rename dialog instead of InvokeCommand.
                 uint renameId = 0;
                 uint propertiesId = 0;
+                uint deleteId = 0;
                 if (rename != null || path != null)
                 {
                     int n = GetMenuItemCount(hMenu);
@@ -93,6 +94,13 @@ namespace DesktopOrganizer
                             GetMenuString(hMenu, id, lb2, lb2.Capacity, MF_BYCOMMAND);
                             string t2 = lb2.ToString().Replace("&", "");
                             if (t2.StartsWith("属性") || t2.StartsWith("Properties")) propertiesId = id;
+                        }
+                        if (deleteId == 0 && path != null)
+                        {
+                            var lb3 = new System.Text.StringBuilder(256);
+                            GetMenuString(hMenu, id, lb3, lb3.Capacity, MF_BYCOMMAND);
+                            string t3 = lb3.ToString().Replace("&", "");
+                            if (t3 == "删除" || t3 == "Delete" || vb.ToString() == "delete") deleteId = id;
                         }
                     }
                 }
@@ -144,6 +152,12 @@ namespace DesktopOrganizer
                             });
                         }
                         catch { }
+                    }
+                    else if (deleteId != 0 && cmd == deleteId)
+                    {
+                        // Recycle in-process so no foreign dialog deactivates the panel;
+                        // deleting from the panel should not collapse it.
+                        try { FileOps.Recycle(new[] { path }); } catch { }
                     }
                     else
                     {
