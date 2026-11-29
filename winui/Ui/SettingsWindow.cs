@@ -52,6 +52,7 @@ namespace MyDesktopMenu.Ui
         private BackdropHost _backdrop;
         private IntPtr _hwnd;
         private readonly List<TextBlock> _texts = new List<TextBlock>();
+        private readonly List<Border> _cards = new List<Border>();
 
         public Action Dismissed;
 
@@ -93,7 +94,7 @@ namespace MyDesktopMenu.Ui
             layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             _root.Child = layout;
             Content = _root;
-            _root.RequestedTheme = AppSettings.IsSystemLightTheme() ? ElementTheme.Light : ElementTheme.Dark;
+            _root.RequestedTheme = FluentMaterial.IsLight(_settings) ? ElementTheme.Light : ElementTheme.Dark;
 
             // Win11-style drag on the top strip. A system modal move loop would nest
             // the CoreMessaging pump and failfast, so move the window per pointer tick.
@@ -162,8 +163,8 @@ namespace MyDesktopMenu.Ui
             {
                 _pinBtn.IsEnabled = false;
                 bool ok = await TaskbarPin.PinAsync();
-                _pinStatus.Text = ok ? "已固定：可像普通应用一样拖动排序" : "未能固定：可在开始菜单右键 MyDesktopMenu 手动固定";
-                _pinBtn.IsEnabled = true;
+                if (!ok) _pinStatus.Text = "未能固定：可在开始菜单右键 MyDesktopMenu 手动固定";
+                RefreshPinStatus();
             };
             body.Children.Add(CardRow("固定到任务栏", "原生固定按钮，支持拖动重排与原生动画", _pinBtn));
             _pinStatus = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
@@ -372,10 +373,10 @@ namespace MyDesktopMenu.Ui
                 CornerRadius = new CornerRadius(4),
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(12, 10, 12, 10),
-                Margin = new Thickness(0, 0, 0, 4),
-                Background = (SolidColorBrush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-                BorderBrush = (SolidColorBrush)Application.Current.Resources["CardStrokeColorDefaultBrush"]
+                Margin = new Thickness(0, 0, 0, 4)
             };
+            _cards.Add(row);
+            StyleCard(row);
             var g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -389,6 +390,21 @@ namespace MyDesktopMenu.Ui
             g.Children.Add(control);
             row.Child = g;
             return row;
+        }
+
+        private void StyleCard(Border row)
+        {
+            if (_settings.Material == Native.BACKDROP_MICA)
+            {
+                row.Background = (SolidColorBrush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"];
+                row.BorderBrush = (SolidColorBrush)Application.Current.Resources["CardStrokeColorDefaultBrush"];
+            }
+            else
+            {
+                FluentMaterial.CardInk(FluentMaterial.IsLight(_settings), out SolidColorBrush bg, out SolidColorBrush st);
+                row.Background = bg;
+                row.BorderBrush = st;
+            }
         }
 
         private UIElement ColorSliderRow(string label, out Slider slider)
@@ -476,6 +492,9 @@ namespace MyDesktopMenu.Ui
         private async void RefreshPinStatus()
         {
             bool pinned = await TaskbarPin.IsPinnedAsync();
+            // The shell API cannot unpin, so a pinned button is a disabled "已固定" state.
+            _pinBtn.Content = pinned ? "已固定" : "固定到任务栏";
+            _pinBtn.IsEnabled = !pinned;
             _pinStatus.Text = pinned ? "已固定：可像普通应用一样拖动排序" : "未固定：点击按钮固定（系统会请求确认）";
         }
 
@@ -513,8 +532,10 @@ namespace MyDesktopMenu.Ui
         private void ApplyTheme()
         {
             FluentMaterial.Ink(_settings, out _fg, out _fgSoft, out _, out _, out _line);
+            _root.RequestedTheme = FluentMaterial.IsLight(_settings) ? ElementTheme.Light : ElementTheme.Dark;
             _root.BorderBrush = _line;
             foreach (TextBlock tb in _texts) tb.Foreground = _fg;
+            foreach (Border card in _cards) StyleCard(card);
             _opacityHint.Foreground = _fgSoft;
         }
     }

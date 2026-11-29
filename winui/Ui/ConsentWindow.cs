@@ -52,7 +52,7 @@ namespace MyDesktopMenu.Ui
             var stack = new StackPanel { Margin = new Thickness(28, 24, 28, 22) };
             _root.Child = stack;
             Content = _root;
-            _root.RequestedTheme = AppSettings.IsSystemLightTheme() ? ElementTheme.Light : ElementTheme.Dark;
+            _root.RequestedTheme = FluentMaterial.IsLight(settings) ? ElementTheme.Light : ElementTheme.Dark;
 
             stack.Children.Add(new TextBlock { Text = "欢迎使用 MyDesktopMenu", FontSize = 19, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = fg });
             stack.Children.Add(new TextBlock
@@ -75,9 +75,10 @@ namespace MyDesktopMenu.Ui
             {
                 pinBtn.IsEnabled = false;
                 bool ok = await TaskbarPin.PinAsync();
-                _pinStatus.Text = ok ? "已固定：可像普通应用一样拖动排序" : "未能固定：可稍后在设置中固定";
-                pinBtn.IsEnabled = true;
+                if (!ok) _pinStatus.Text = "未能固定：可稍后在设置中固定";
+                await RefreshPin(pinBtn);
             };
+            _ = RefreshPin(pinBtn);
             var pinRow = Row("固定到任务栏", "原生固定按钮，一键开关面板", pinBtn, fg, fgSoft);
             stack.Children.Add(pinRow);
             stack.Children.Add(_pinStatus);
@@ -108,17 +109,26 @@ namespace MyDesktopMenu.Ui
             return new ToggleSwitch { IsOn = on, OnContent = null, OffContent = null, MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
         }
 
-        private static UIElement Row(string title, string desc, FrameworkElement ctrl, SolidColorBrush fg, SolidColorBrush fgSoft)
+        private UIElement Row(string title, string desc, FrameworkElement ctrl, SolidColorBrush fg, SolidColorBrush fgSoft)
         {
             var row = new Border
             {
                 CornerRadius = new CornerRadius(4),
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(12, 10, 12, 10),
-                Margin = new Thickness(0, 0, 0, 6),
-                Background = (SolidColorBrush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-                BorderBrush = (SolidColorBrush)Application.Current.Resources["CardStrokeColorDefaultBrush"]
+                Margin = new Thickness(0, 0, 0, 6)
             };
+            if (_settings.Material == Native.BACKDROP_MICA)
+            {
+                row.Background = (SolidColorBrush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"];
+                row.BorderBrush = (SolidColorBrush)Application.Current.Resources["CardStrokeColorDefaultBrush"];
+            }
+            else
+            {
+                FluentMaterial.CardInk(FluentMaterial.IsLight(_settings), out SolidColorBrush bg, out SolidColorBrush st);
+                row.Background = bg;
+                row.BorderBrush = st;
+            }
             var g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -131,6 +141,14 @@ namespace MyDesktopMenu.Ui
             g.Children.Add(ctrl);
             row.Child = g;
             return row;
+        }
+
+        private async System.Threading.Tasks.Task RefreshPin(Button pinBtn)
+        {
+            bool pinned = await TaskbarPin.IsPinnedAsync();
+            pinBtn.Content = pinned ? "已固定" : "固定到任务栏";
+            pinBtn.IsEnabled = !pinned;
+            _pinStatus.Text = pinned ? "已固定：可像普通应用一样拖动排序" : "";
         }
 
         private void CenterOnScreen()

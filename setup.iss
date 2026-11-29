@@ -1,6 +1,6 @@
 #define MyAppName "MyDesktopMenu"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.7.5"
+  #define MyAppVersion "1.7.6"
 #endif
 #define MyAppExeName "MyDesktopMenu.exe"
 #define WinUIOut "winui\bin\Release\net8.0-windows10.0.19041.0\win-x64"

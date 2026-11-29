@@ -9,6 +9,20 @@ namespace DesktopOrganizer
 {
     internal static class FluentMaterial
     {
+        public static bool IsLight(AppSettings settings)
+        {
+            Color c = settings.EffectiveColor();
+            return (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0 > 0.55;
+        }
+
+        // Translucent card brushes that blend with acrylic while keeping an item
+        // background; mica keeps the opaque theme card brushes instead.
+        public static void CardInk(bool light, out SolidColorBrush bg, out SolidColorBrush stroke)
+        {
+            bg = new SolidColorBrush(light ? Color.FromArgb(0x66, 255, 255, 255) : Color.FromArgb(0x2E, 255, 255, 255));
+            stroke = new SolidColorBrush(light ? Color.FromArgb(0x22, 0, 0, 0) : Color.FromArgb(0x22, 255, 255, 255));
+        }
+
         public static void Ink(AppSettings settings, out SolidColorBrush fg, out SolidColorBrush fgSoft, out SolidColorBrush hover, out SolidColorBrush fieldBg, out SolidColorBrush line)
         {
             Color baseColor = settings.EffectiveColor();
