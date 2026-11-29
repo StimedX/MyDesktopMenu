@@ -226,6 +226,11 @@ namespace DesktopOrganizer
         [DllImport("user32.dll")]
         public static extern bool IsWindow(IntPtr hwnd);
 
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+
+        public const uint GA_ROOT = 2;
+
         [StructLayout(LayoutKind.Sequential)]
         public struct MSG
         {

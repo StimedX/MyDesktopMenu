@@ -404,6 +404,10 @@ namespace MyDesktopMenu.Ui
             // Rebuilding mid-drag destroys the captured tile and strands the ghost.
             if (_dragItem != null) { _refreshPending = true; return; }
             _all = DesktopManager.GetItems();
+            // New files append to the end of the manual order so they stay last.
+            var known = new System.Collections.Generic.HashSet<string>(_settings.ManualOrder, StringComparer.OrdinalIgnoreCase);
+            foreach (var it in _all)
+                if (known.Add(it.Name)) _settings.ManualOrder.Add(it.Name);
             RebuildGrid();
         }
 
@@ -796,14 +800,15 @@ namespace MyDesktopMenu.Ui
                         if (info.pt.x >= pr.Left && info.pt.x <= pr.Right && info.pt.y >= pr.Top && info.pt.y <= pr.Bottom)
                             return Native.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
                     }
-                    // Dismiss based on the window actually under the cursor, not the
-                    // panel rect: a foreign/modeless window covering the panel (e.g. a
-                    // file's properties sheet) is still "outside".
+                    // Dismiss based on the ROOT window under the cursor: WinUI content is
+                    // a child island, so WindowFromPoint != _hwnd even for inside clicks.
+                    // A foreign/modeless window covering the panel is still "outside".
                     IntPtr underWnd = Native.WindowFromPoint(info.pt);
-                    if (underWnd != _hwnd)
+                    IntPtr rootWnd = Native.GetAncestor(underWnd, Native.GA_ROOT);
+                    if (rootWnd != _hwnd)
                     {
                         uint upid;
-                        Native.GetWindowThreadProcessIdOut(underWnd, out upid);
+                        Native.GetWindowThreadProcessIdOut(rootWnd, out upid);
                         // Own-process windows are exempt only while a modal shell dialog
                         // disables us; modeless ones (properties) count as outside.
                         if (upid != Native.GetCurrentProcessId() || Native.IsWindowEnabled(_hwnd))

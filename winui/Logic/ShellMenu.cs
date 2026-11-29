@@ -87,6 +87,13 @@ namespace DesktopOrganizer
                             string t = lb.ToString().Replace("&", "");
                             if (t.StartsWith("重命名") || t.StartsWith("Rename")) renameId = id;
                         }
+                        if (propertiesId == 0 && path != null)
+                        {
+                            var lb2 = new System.Text.StringBuilder(256);
+                            GetMenuString(hMenu, id, lb2, lb2.Capacity, MF_BYCOMMAND);
+                            string t2 = lb2.ToString().Replace("&", "");
+                            if (t2.StartsWith("属性") || t2.StartsWith("Properties")) propertiesId = id;
+                        }
                     }
                 }
 

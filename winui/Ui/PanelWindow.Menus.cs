@@ -201,7 +201,13 @@ namespace MyDesktopMenu.Ui
             dlg.PrimaryButtonClick += delegate
             {
                 string nn = box.Text.Trim();
-                if (nn.Length > 0 && nn != item.Name) FileOps.Rename(item.Path, nn);
+                if (nn.Length > 0 && nn != item.Name)
+                {
+                    // Keep the tile in its manual position after rename.
+                    int idx = _settings.ManualOrder.FindIndex(n => string.Equals(n, item.Name, StringComparison.OrdinalIgnoreCase));
+                    if (idx >= 0) { _settings.ManualOrder[idx] = nn; _settings.Save(); }
+                    FileOps.Rename(item.Path, nn);
+                }
                 RefreshItems();
             };
             var _ = dlg.ShowAsync();
